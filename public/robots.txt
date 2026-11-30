@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://turnjoy-innovation-services.pages.dev/sitemap.xml

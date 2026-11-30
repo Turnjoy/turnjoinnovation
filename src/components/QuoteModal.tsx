@@ -1,0 +1,201 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowUpRight, Copy, X } from 'lucide-react'
+import { WHATSAPP_NUMBER } from '../config'
+import QuoteBuilder from './QuoteBuilder'
+import { computeQuote, equipmentNeeds, findCatalogueItem, formatNaira, laminateOptions, softwareTiers, type QuoteBuilderValue, type QuoteSeed } from '../data/catalogue'
+import { createRequest, sessionAccount, useWorkspace, type ServiceSnapshot } from '../lib/workspace'
+
+const pillars = [
+  'Software & Web Systems',
+  'Graphic Design & Print Production',
+  'Office Equipment Supply & Maintenance',
+]
+
+type QuoteModalProps = { initialPillar: string; initialQuote?: QuoteSeed; onClose: () => void }
+
+export default function QuoteModal({ initialPillar, initialQuote, onClose }: QuoteModalProps) {
+  const seededItem = initialQuote?.serviceId ? findCatalogueItem(initialQuote.serviceId) : null
+  const [pillar, setPillar] = useState(() => pillars.includes(initialPillar) ? initialPillar : initialQuote?.pillar ?? '')
+  const [builder, setBuilder] = useState<QuoteBuilderValue>(() => ({
+    serviceId: seededItem?.id ?? 'a4-print-color',
+    quantity: initialQuote?.quantity ?? (seededItem?.kind === 'print' ? 25 : 1),
+    laminate: initialQuote?.laminate ?? 'none',
+    binding: initialQuote?.binding ?? 'none',
+    note: initialQuote?.note ?? '',
+  }))
+  const [softwareTierId, setSoftwareTierId] = useState(() => softwareTiers.some(tier => tier.id === initialQuote?.serviceId) ? initialQuote?.serviceId ?? 'business-website' : 'business-website')
+  const [equipmentNeed, setEquipmentNeed] = useState(equipmentNeeds[0])
+  const [preparedMessage, setPreparedMessage] = useState('')
+  const [savedNote, setSavedNote] = useState('')
+  const { data } = useWorkspace()
+  const phoneReady = /^\d{8,15}$/.test(WHATSAPP_NUMBER)
+  const computed = pillar === 'Graphic Design & Print Production' ? computeQuote(builder) : null
+  const softwareTier = softwareTiers.find(tier => tier.id === softwareTierId) ?? softwareTiers[0]
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKeyDown)
+    document.body.classList.add('modal-open')
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.classList.remove('modal-open')
+    }
+  }, [onClose])
+
+  const updateBuilder = (next: QuoteBuilderValue) => {
+    if (next.serviceId !== builder.serviceId) {
+      const kind = findCatalogueItem(next.serviceId)?.kind
+      setBuilder({ ...next, quantity: kind === 'print' ? 25 : 1, binding: 'none' })
+      return
+    }
+    setBuilder(next)
+  }
+
+  const submitQuote = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const account = sessionAccount(data)
+    let title = ''
+    let serviceDetails: string[] = []
+    let estimatedTotal: number | null = null
+    let requiresQuote = true
+    let express = false
+    let serviceSnapshot: ServiceSnapshot | null = null
+
+    if (pillar === 'Graphic Design & Print Production') {
+      const item = computed?.item
+      if (!item || !computed) return
+      const laminate = laminateOptions.find(option => option.id === builder.laminate) ?? laminateOptions[0]
+      const binding = builder.binding === 'none' ? null : computed.binding?.label ?? builder.binding
+      title = item.label
+      serviceDetails = [
+        item.print ? `${item.print.size} · ${item.print.action} · ${item.print.color} · ${item.print.sides}` : item.group,
+        `Quantity/pages: ${computed.quantity}`,
+        item.price ? `Unit price: ${formatNaira(item.price)}` : 'Pricing: quote required',
+        builder.laminate !== 'none' ? `Laminating: ${laminate.label} — ${formatNaira(laminate.price)}` : '',
+        binding ? `Binding: ${binding}` : '',
+        builder.note ? `Item note: ${builder.note}` : '',
+        computed.total !== null ? `Estimated total: ${formatNaira(computed.total)}` : 'Quote required before production',
+      ].filter(Boolean)
+      estimatedTotal = computed.total
+      requiresQuote = computed.requiresQuote
+      express = computed.expressEligible
+      serviceSnapshot = {
+        label: item.label,
+        group: item.group,
+        quantity: computed.quantity,
+        unitPrice: item.price ?? null,
+        total: computed.total,
+        requiresQuote: computed.requiresQuote,
+        note: builder.note,
+        laminate: builder.laminate === 'none' ? 'None' : laminate.label,
+        binding: binding ?? 'None',
+      }
+    } else if (pillar === 'Software & Web Systems') {
+      title = `${softwareTier.title} — project quote`
+      serviceDetails = [
+        `Scope tier: ${softwareTier.title}`,
+        ...softwareTier.deliverables.map(item => `Includes: ${item}`),
+        'Pricing: project quote based on users, workflows, integrations and launch scope',
+      ]
+      serviceSnapshot = { label: softwareTier.title, group: 'Software & web systems', quantity: 1, unitPrice: null, total: null, requiresQuote: true, note: '', laminate: 'None', binding: 'None' }
+    } else {
+      title = `Office equipment — ${equipmentNeed}`
+      serviceDetails = [
+        `Equipment need: ${equipmentNeed}`,
+        'Sourcing model: assess needs first, source to order, then support servicing/repair',
+        'Pricing: quote after needs assessment and location review',
+      ]
+      serviceSnapshot = { label: equipmentNeed, group: 'Office equipment', quantity: 1, unitPrice: null, total: null, requiresQuote: true, note: '', laminate: 'None', binding: 'None' }
+    }
+
+    const details = [
+      ...serviceDetails,
+      `Details: ${form.get('details')}`,
+      `Quantity / timeline: ${form.get('quantityTimeline') || 'To discuss'}`,
+      `Delivery / pickup / location: ${form.get('fulfilment')}${form.get('location') ? ` — ${form.get('location')}` : ''}`,
+    ].join('\n')
+
+    let requestId = ''
+    try {
+      const request = await createRequest({
+        customerId: account?.id ?? null,
+        name: String(form.get('name') ?? ''),
+        email: String(form.get('email') ?? ''),
+        phone: String(form.get('phone') ?? ''),
+        location: String(form.get('location') ?? ''),
+        pillar,
+        title,
+        details,
+        fulfilment: String(form.get('fulfilment') ?? 'Delivery'),
+        source: 'quote-modal',
+        express,
+        service: serviceSnapshot,
+        estimatedTotal,
+        requiresQuote,
+      })
+      requestId = request.id
+      setSavedNote(`Request ${request.id} saved to the workspace.`)
+    } catch {
+      setSavedNote('Could not save the request right now. Please try again.')
+      return
+    }
+
+    const message = [
+      express ? 'Hello Turnjoy, I would like to place an Express Print Now request.' : 'Hello Turnjoy, I would like to request a quote / order.',
+      `Service pillar: ${pillar}`,
+      `Request: ${title}`,
+      ...serviceDetails,
+      `Name: ${form.get('name')}`,
+      `Phone / WhatsApp: ${form.get('phone')}`,
+      `Email: ${form.get('email') || 'Not provided'}`,
+      details,
+      `Reference: ${requestId}`,
+    ].join('\n')
+
+    if (phoneReady) {
+      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
+      return
+    }
+    setPreparedMessage(message)
+  }
+
+  const copyMessage = async () => {
+    try { await navigator.clipboard.writeText(preparedMessage) } catch { /* Keep the prepared message visible for manual copy. */ }
+  }
+
+  const submitLabel = pillar === 'Software & Web Systems'
+    ? 'Get Project Quote'
+    : pillar === 'Office Equipment Supply & Maintenance'
+      ? 'Get Equipment Quote'
+      : computed?.expressEligible
+        ? 'Express Print Now'
+        : 'Get Quote'
+
+  return <div className="quote-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+    <section className="quote-modal" role="dialog" aria-modal="true" aria-labelledby="quote-modal-title">
+      <div className="quote-modal-top"><div><span>TURNJOY / NEW ENQUIRY</span><h2 id="quote-modal-title">Let’s get the details.</h2></div><button className="modal-close" onClick={onClose} aria-label="Close quote form"><X size={19}/></button></div>
+      <p className="quote-modal-intro">Build a priced print/document order or describe a web system/equipment need. The request is saved locally and can be tracked in the customer portal.</p>
+      <form className="lead-form" onSubmit={submitQuote}>
+        <label className="lead-field lead-wide">Service pillar<select required value={pillar} onChange={event => setPillar(event.target.value)}><option value="" disabled>Select the service you need</option>{pillars.map(item => <option key={item}>{item}</option>)}</select></label>
+
+        {pillar === 'Graphic Design & Print Production' && <div className="lead-wide quote-builder-wrap"><QuoteBuilder value={builder} onChange={updateBuilder} /></div>}
+
+        {pillar === 'Software & Web Systems' && <label className="lead-field lead-wide">Project scope tier<select value={softwareTierId} onChange={event => setSoftwareTierId(event.target.value)}>{softwareTiers.map(tier => <option key={tier.id} value={tier.id}>{tier.title}</option>)}</select><small className="field-help">{softwareTier.description}</small></label>}
+
+        {pillar === 'Office Equipment Supply & Maintenance' && <label className="lead-field lead-wide">Equipment need<select value={equipmentNeed} onChange={event => setEquipmentNeed(event.target.value)}>{equipmentNeeds.map(need => <option key={need}>{need}</option>)}</select><small className="field-help">We assess needs first, then source equipment to order and support servicing/repair.</small></label>}
+
+        <label className="lead-field">Name<input name="name" autoComplete="name" required placeholder="Your name"/></label>
+        <label className="lead-field">Phone / WhatsApp<input name="phone" type="tel" autoComplete="tel" required placeholder="+234…"/></label>
+        <label className="lead-field lead-wide">Email <span>(optional)</span><input name="email" type="email" autoComplete="email" placeholder="you@company.com"/></label>
+        <label className="lead-field lead-wide">What do you need?<textarea name="details" required rows={3} placeholder="Requirements, references, deadline, brand assets, equipment workload…"/></label>
+        <label className="lead-field lead-wide">Quantity and timeline <span>(if relevant)</span><input name="quantityTimeline" placeholder="e.g. 2 printers; delivery this month"/></label>
+        <label className="lead-field">Delivery / pickup<select name="fulfilment" defaultValue="Delivery"><option>Delivery</option><option>Pickup</option><option>On-site service</option><option>Advisory only</option></select></label>
+        <label className="lead-field">Location<input name="location" required placeholder="Area / city"/></label>
+        <button className="button button-orange lead-submit" type="submit">{phoneReady ? `${submitLabel} via WhatsApp` : submitLabel} <ArrowUpRight size={16}/></button>
+        {savedNote && <p className="saved-note" role="status">{savedNote}</p>}
+        {preparedMessage && <div className="prepared-message" aria-live="polite"><p>Your enquiry is ready and saved locally. Add the business WhatsApp number in <code>.env</code> to enable direct sending, or copy this message.</p><textarea readOnly value={preparedMessage} aria-label="Prepared enquiry message"/><button className="button button-outline" type="button" onClick={copyMessage}><Copy size={15}/> Copy enquiry</button></div>}
+      </form>
+    </section>
+  </div>
+}

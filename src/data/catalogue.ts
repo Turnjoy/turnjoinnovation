@@ -1,0 +1,210 @@
+export type PrintSize = 'A4' | 'A3'
+export type PrintAction = 'Photocopy' | 'Print'
+export type PrintColor = 'Black & White' | 'Coloured'
+export type PrintSides = 'Single side' | 'Back & front'
+export type CatalogueKind = 'fixed' | 'per-page' | 'print' | 'quote'
+export type Pillar = 'Software & Web Systems' | 'Graphic Design & Print Production' | 'Office Equipment Supply & Maintenance'
+
+export type CatalogueItem = {
+  id: string
+  label: string
+  group: 'Print & photocopy' | 'Documents & design' | 'Photos & finishing' | 'Business cards'
+  kind: CatalogueKind
+  price?: number
+  unit?: string
+  description?: string
+  print?: {
+    size: PrintSize
+    action: PrintAction
+    color: PrintColor
+    sides: PrintSides
+  }
+}
+
+export type LaminateOption = { id: 'none' | 'a4' | 'a3' | 'id'; label: string; price: number }
+export type BindingTier = { id: string; label: string; size: PrintSize; minPages: number; maxPages: number; price: number }
+
+export const laminateOptions: LaminateOption[] = [
+  { id: 'none', label: 'No laminating', price: 0 },
+  { id: 'a4', label: 'A4 laminating', price: 1000 },
+  { id: 'a3', label: 'A3 laminating', price: 1500 },
+  { id: 'id', label: 'ID laminating', price: 500 },
+]
+
+export const bindingTiers: BindingTier[] = [
+  { id: 'a4-1-100', label: 'A4 bind · 1–100 pages', size: 'A4', minPages: 1, maxPages: 100, price: 1000 },
+  { id: 'a4-101-200', label: 'A4 bind · 101–200 pages', size: 'A4', minPages: 101, maxPages: 200, price: 2500 },
+  { id: 'a4-201-400', label: 'A4 bind · 201–400 pages', size: 'A4', minPages: 201, maxPages: 400, price: 3000 },
+  { id: 'a3-1-100', label: 'A3 bind · 1–100 pages', size: 'A3', minPages: 1, maxPages: 100, price: 2000 },
+  { id: 'a3-101-200', label: 'A3 bind · 101–200 pages', size: 'A3', minPages: 101, maxPages: 200, price: 3000 },
+]
+
+const printItem = (
+  id: string,
+  label: string,
+  price: number,
+  size: PrintSize,
+  action: PrintAction,
+  color: PrintColor,
+  sides: PrintSides = 'Single side',
+): CatalogueItem => ({
+  id,
+  label,
+  group: 'Print & photocopy',
+  kind: 'print',
+  price,
+  unit: sides === 'Back & front' ? 'per sheet, both sides' : 'per page / copy',
+  print: { size, action, color, sides },
+})
+
+export const catalogue: CatalogueItem[] = [
+  printItem('a4-photocopy-bw', 'A4 Photocopy — Black & White', 100, 'A4', 'Photocopy', 'Black & White'),
+  printItem('a4-print-bw', 'A4 Print — Black & White', 400, 'A4', 'Print', 'Black & White'),
+  printItem('a4-photocopy-color', 'A4 Photocopy — Coloured', 200, 'A4', 'Photocopy', 'Coloured'),
+  printItem('a4-print-color', 'A4 Print — Coloured', 500, 'A4', 'Print', 'Coloured'),
+  printItem('a3-photocopy-bw', 'A3 Photocopy — Black & White', 200, 'A3', 'Photocopy', 'Black & White'),
+  printItem('a3-print-bw', 'A3 Print — Black & White', 800, 'A3', 'Print', 'Black & White'),
+  printItem('a3-photocopy-color', 'A3 Photocopy — Coloured', 400, 'A3', 'Photocopy', 'Coloured'),
+  printItem('a3-print-color', 'A3 Print — Coloured', 1000, 'A3', 'Print', 'Coloured'),
+  printItem('a4-duplex-bw', 'A4 Printing Back & Front — Black & White', 600, 'A4', 'Print', 'Black & White', 'Back & front'),
+  printItem('a4-duplex-color', 'A4 Printing Back & Front — Coloured', 800, 'A4', 'Print', 'Coloured', 'Back & front'),
+  printItem('a3-duplex-bw', 'A3 Printing Back & Front — Black & White', 1200, 'A3', 'Print', 'Black & White', 'Back & front'),
+  printItem('a3-duplex-color', 'A3 Printing Back & Front — Coloured', 1600, 'A3', 'Print', 'Coloured', 'Back & front'),
+
+  { id: 'modern-resume', label: 'Modern Resume', group: 'Documents & design', kind: 'fixed', price: 3000, unit: 'per resume', description: 'Clean, professional curriculum vitae formatting.' },
+  { id: 'typing-page', label: 'Typing per page', group: 'Documents & design', kind: 'per-page', price: 1000, unit: 'per page' },
+  { id: 'quotation-typing', label: 'Quotation Typing', group: 'Documents & design', kind: 'fixed', price: 1000, unit: 'per quotation' },
+  { id: 'cv', label: 'CV (Curriculum Vitae)', group: 'Documents & design', kind: 'fixed', price: 1000, unit: 'per CV' },
+  { id: 'document-editing', label: 'Document Editing', group: 'Documents & design', kind: 'fixed', price: 500, unit: 'per document', description: 'Editing without printing.' },
+  { id: 'graphic-design', label: 'Graphic Design', group: 'Documents & design', kind: 'fixed', price: 3000, unit: 'per design' },
+  { id: 'invoice-design', label: 'Invoice Design', group: 'Documents & design', kind: 'fixed', price: 2000, unit: 'per invoice design' },
+  { id: 'id-card-design-print', label: 'ID Card Design & Print', group: 'Documents & design', kind: 'fixed', price: 4000, unit: 'per card design & print job' },
+  { id: 'id-card-print-bw', label: 'ID Card Print — B&W Back', group: 'Documents & design', kind: 'fixed', price: 3000, unit: 'per print job' },
+  { id: 'id-card-print-color', label: 'ID Card Print — Colored Back', group: 'Documents & design', kind: 'fixed', price: 6000, unit: 'per print job' },
+  { id: 'change-of-ownership', label: 'Change of Ownership', group: 'Documents & design', kind: 'fixed', price: 3000, unit: 'per request' },
+  { id: 'online-registration', label: 'Online Registration', group: 'Documents & design', kind: 'fixed', price: 5000, unit: 'per registration' },
+  { id: 'result-checking', label: 'Result Checking', group: 'Documents & design', kind: 'fixed', price: 1000, unit: 'per check' },
+  { id: 'binding-material', label: 'Binding Material — E', group: 'Documents & design', kind: 'fixed', price: 200, unit: 'per item', description: '₦200 per binding material item.' },
+  { id: 'letterhead-design', label: 'Letterhead Design', group: 'Documents & design', kind: 'fixed', price: 2000, unit: 'per design' },
+  { id: 'scanning', label: 'Scanning per page', group: 'Documents & design', kind: 'per-page', price: 500, unit: 'per page' },
+  { id: 'passport-photo-8pcs', label: 'Passport Photo — 8pcs, 35 × 45mm', group: 'Photos & finishing', kind: 'fixed', price: 2000, unit: 'per set' },
+  { id: 'passport-photo-visa', label: 'Passport Photo — Visa', group: 'Photos & finishing', kind: 'fixed', price: 2000, unit: 'per set' },
+  { id: 'full-picture-4x6', label: 'Full Picture Printing — 4 × 6 inches', group: 'Photos & finishing', kind: 'fixed', price: 2000, unit: 'per print' },
+  { id: 'custom-design', label: 'Custom Design / Print Project', group: 'Documents & design', kind: 'quote', description: 'Multi-item campaigns, packaging, signage or unusual print scopes.' },
+  { id: 'business-cards', label: 'Business Cards', group: 'Business cards', kind: 'quote', description: 'Custom card design and print quantities are quoted by scope.' },
+]
+
+export const softwareTiers = [
+  { id: 'business-website', title: 'Business website', description: 'A fast, polished company website with clear calls to action and quote capture.', deliverables: ['Design & build', 'Mobile responsive', 'Quote/contact flow'] },
+  { id: 'portal-dashboard', title: 'Portal or customer dashboard', description: 'A secure client area for requests, documents, messages and account activity.', deliverables: ['User accounts', 'Request tracking', 'Inbox/messaging'] },
+  { id: 'custom-system', title: 'Custom web system', description: 'A tailored workflow, internal dashboard or operational tool for your team.', deliverables: ['Workflow mapping', 'Dashboard build', 'Deployment & support'] },
+]
+
+export const equipmentNeeds = [
+  'Laser printers & photocopiers',
+  'Toners, drums & consumables',
+  'Computers, laptops & parts',
+  'Fleet checks & setup advice',
+  'Servicing, repair & maintenance',
+]
+
+export type QuoteBuilderValue = {
+  serviceId: string
+  quantity: number
+  laminate: LaminateOption['id']
+  binding: string
+  note: string
+}
+
+export type QuoteSeed = {
+  pillar: Pillar
+  serviceId?: string
+  quantity?: number
+  laminate?: QuoteBuilderValue['laminate']
+  binding?: string
+  note?: string
+  express?: boolean
+}
+
+export type QuoteComputation = {
+  item: CatalogueItem | null
+  quantity: number
+  unitPrice: number | null
+  baseAmount: number
+  laminate: LaminateOption
+  laminateAmount: number
+  binding: BindingTier | null
+  bindingAmount: number
+  total: number | null
+  requiresQuote: boolean
+  expressEligible: boolean
+  quantityLabel: string
+}
+
+export function findCatalogueItem(serviceId: string) {
+  return catalogue.find(item => item.id === serviceId) ?? null
+}
+
+export function bindingOptionsFor(item: CatalogueItem | null) {
+  const size = item?.print?.size
+  if (!size) return []
+  return bindingTiers.filter(tier => tier.size === size)
+}
+
+export function computeQuote(value: QuoteBuilderValue): QuoteComputation {
+  const item = findCatalogueItem(value.serviceId)
+  const quantity = Math.max(0, Math.floor(value.quantity || 0))
+  const laminate = laminateOptions.find(option => option.id === value.laminate) ?? laminateOptions[0]
+  const empty: QuoteComputation = {
+    item,
+    quantity,
+    unitPrice: item?.price ?? null,
+    baseAmount: 0,
+    laminate,
+    laminateAmount: 0,
+    binding: null,
+    bindingAmount: 0,
+    total: null,
+    requiresQuote: true,
+    expressEligible: false,
+    quantityLabel: item?.kind === 'per-page' ? 'Pages' : item?.kind === 'print' ? 'Pages / copies' : 'Quantity',
+  }
+  if (!item || item.kind === 'quote' || quantity <= 0) return empty
+
+  if (item.kind !== 'print') {
+    const total = (item.price ?? 0) * quantity
+    return { ...empty, baseAmount: total, total, requiresQuote: false, expressEligible: false }
+  }
+
+  const baseAmount = (item.price ?? 0) * quantity
+  const laminateAmount = laminate.price
+  let binding: BindingTier | null = null
+  let bindingAmount = 0
+  let bindingMissing = false
+  if (value.binding !== 'none') {
+    const options = bindingOptionsFor(item)
+    binding = options.find(tier => tier.id === value.binding) ?? null
+    if (!binding || quantity < binding.minPages || quantity > binding.maxPages) bindingMissing = true
+    else bindingAmount = binding.price
+  }
+  const total = baseAmount + laminateAmount + bindingAmount
+  const overPageQuoteLimit = quantity >= 40
+  const requiresQuote = overPageQuoteLimit || bindingMissing
+  return {
+    ...empty,
+    baseAmount,
+    laminateAmount,
+    binding,
+    bindingAmount,
+    total,
+    requiresQuote,
+    expressEligible: !requiresQuote && binding === null,
+  }
+}
+
+export function formatNaira(amount: number | null | undefined) {
+  if (amount === null || amount === undefined) return 'Quote required'
+  return `₦${amount.toLocaleString('en-NG')}`
+}
+
+export const quoteGroups = ['Print & photocopy', 'Documents & design', 'Photos & finishing', 'Business cards'] as const
