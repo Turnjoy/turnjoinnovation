@@ -78,11 +78,11 @@ export default function CustomerDashboard({ onHome, onNewRequest }: { onHome: ()
 
   if (!account) {
     if (loading) {
-      return <PortalShell eyebrow="REGISTERED CUSTOMER DASHBOARD" title="Checking your account." intro="Loading your secure customer workspace." onHome={onHome}>
+      return <PortalShell eyebrow="CUSTOMER DASHBOARD" title="Checking your account." intro="One moment while we look you up." onHome={onHome}>
         <section className="portal-card"><p className="portal-fineprint">Please wait while we check your session…</p></section>
       </PortalShell>
     }
-    return <PortalShell eyebrow="REGISTERED CUSTOMER DASHBOARD" title="Your requests, quotes and inbox." intro="Register or sign in to track print, design, document and equipment requests, then message Turnjoy directly from one place." onHome={onHome}>
+    return <PortalShell eyebrow="CUSTOMER DASHBOARD" title="Your requests, quotes and messages." intro="Sign in or create an account to track your print, design, document and equipment requests — and message us anytime." onHome={onHome}>
       <div className="portal-grid portal-auth-grid">
         <section className="portal-card portal-auth-card">
           <div className="portal-card-top"><span>ACCOUNT ACCESS</span><Mail size={18} /></div>
@@ -99,10 +99,10 @@ export default function CustomerDashboard({ onHome, onNewRequest }: { onHome: ()
             {authError && <p className="portal-error" role="alert">{authError}</p>}
             <button className="button button-orange" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'} <Send size={15} /></button>
           </form>
-          <p className="portal-fineprint">{isSupabaseConfigured ? 'Accounts and messages are stored in Supabase and sync across devices for this project.' : 'Accounts and messages are stored locally in this browser for the current static build. Use the same browser to revisit your dashboard.'}</p>
+          <p className="portal-fineprint">{isSupabaseConfigured ? 'Your requests and messages are saved to your account.' : 'Your requests and messages are saved in this browser — sign in on the same device to see them.'}</p>
         </section>
         <aside className="portal-card portal-benefits">
-          <div className="portal-card-top"><span>WHY USE THE PORTAL</span><Inbox size={18} /></div>
+          <div className="portal-card-top"><span>WHY USE YOUR DASHBOARD</span><Inbox size={18} /></div>
           <ul>
             <li><CircleCheck size={16} /> Track quotes, print jobs and equipment requests.</li>
             <li><CircleCheck size={16} /> See status updates without chasing on WhatsApp.</li>
@@ -118,14 +118,14 @@ export default function CustomerDashboard({ onHome, onNewRequest }: { onHome: ()
   const activeRequests = requests.filter(request => !['Completed', 'Declined'].includes(request.status)).length
   const completedRequests = requests.filter(request => request.status === 'Completed').length
 
-  return <PortalShell eyebrow="REGISTERED CUSTOMER DASHBOARD" title={`Welcome back, ${account.name.split(' ')[0]}.`} intro="Review your Turnjoy requests, check production status and reply to updates in your private inbox." onHome={onHome}>
+  return <PortalShell eyebrow="CUSTOMER DASHBOARD" title={`Welcome back, ${account.name.split(' ')[0]}.`} intro="See your Turnjoy requests, check where things stand and reply to updates — all in one place." onHome={onHome}>
     <div className="portal-actions">
       <button className="button button-orange" onClick={onNewRequest}><Plus size={15} /> New request</button>
       <button className="button button-quiet" onClick={() => logoutCustomer()}><LogOut size={15} /> Sign out</button>
     </div>
 
-    <div className="portal-tabs" role="tablist" aria-label="Customer portal sections">
-      {(['overview', 'requests', 'inbox'] as const).map(item => <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item === 'overview' ? 'Dashboard' : item === 'requests' ? 'My requests' : 'Inbox'}</button>)}
+    <div className="portal-tabs" role="tablist" aria-label="Dashboard sections">
+      {(['overview', 'requests', 'inbox'] as const).map(item => <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item === 'overview' ? 'Dashboard' : item === 'requests' ? 'My requests' : 'Messages'}</button>)}
     </div>
 
     {tab === 'overview' && <>
@@ -146,7 +146,7 @@ export default function CustomerDashboard({ onHome, onNewRequest }: { onHome: ()
         <div className="portal-card-top"><span>{tab === 'requests' ? 'REQUESTS' : 'CONVERSATIONS'}</span><PackageSearch size={17} /></div>
         {tab === 'requests' && <div className="portal-filters">{(['All', ...statuses] as const).map(status => <button key={status} className={statusFilter === status ? 'active' : ''} onClick={() => setStatusFilter(status)}>{status}</button>)}</div>}
         <div className="portal-request-list">
-          {(tab === 'requests' ? filteredRequests : conversationRequests).length === 0 && <p className="portal-empty">No requests here yet. Start one and it will appear in this portal.</p>}
+          {(tab === 'requests' ? filteredRequests : conversationRequests).length === 0 && <p className="portal-empty">No requests here yet. Start one and it will appear here.</p>}
           {(tab === 'requests' ? filteredRequests : conversationRequests).map(request => <RequestRow key={request.id} request={request} selected={selected?.id === request.id} onSelect={() => setSelectedId(request.id)} />)}
         </div>
       </section>
@@ -184,7 +184,7 @@ function RequestDetail({ request, account, message, setMessage }: { request: Wor
   return <>
     <div className="portal-card-top"><span>REQUEST DETAIL</span><em className={statusClass(request.status)}>{request.status}</em></div>
     <h3>{request.title}</h3>
-    <p className="portal-detail-subtitle">{request.pillar} · {request.source === 'quote-modal' ? 'Quote/order form' : 'Customer portal'} · {formatRequestDate(request.createdAt)}</p>
+    <p className="portal-detail-subtitle">{request.pillar} · {request.source === 'quote-modal' ? 'Quote/order form' : 'Customer dashboard'} · {formatRequestDate(request.createdAt)}</p>
     {request.express && <p className="express-flag">Express Print Now request</p>}
     <dl className="portal-detail-grid">
       <div><dt>Contact</dt><dd>{request.name}<br />{request.phone}<br />{request.email || 'No email'}</dd></div>

@@ -135,7 +135,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
         requiresQuote,
       })
       requestId = request.id
-      setSavedNote(`Request ${request.id} saved to the workspace.`)
+      setSavedNote('Request saved — we\'ll be in touch soon.')
     } catch {
       setSavedNote('Could not save the request right now. Please try again.')
       return
@@ -175,7 +175,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
   return <div className="quote-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
     <section className="quote-modal" role="dialog" aria-modal="true" aria-labelledby="quote-modal-title">
       <div className="quote-modal-top"><div><span>TURNJOY / NEW ENQUIRY</span><h2 id="quote-modal-title">Let’s get the details.</h2></div><button className="modal-close" onClick={onClose} aria-label="Close quote form"><X size={19}/></button></div>
-      <p className="quote-modal-intro">Build a priced print/document order or describe a web system/equipment need. The request is saved locally and can be tracked in the customer portal.</p>
+      <p className="quote-modal-intro">Build a priced print or document order, or tell us about a web system or equipment need. We save every request so you can track it in your dashboard.</p>
       <form className="lead-form" onSubmit={submitQuote}>
         <label className="lead-field lead-wide">Service pillar<select required value={pillar} onChange={event => setPillar(event.target.value)}><option value="" disabled>Select the service you need</option>{pillars.map(item => <option key={item}>{item}</option>)}</select></label>
 
@@ -194,7 +194,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
         <label className="lead-field">Location<input name="location" required placeholder="Area / city"/></label>
         <button className="button button-orange lead-submit" type="submit">{phoneReady ? `${submitLabel} via WhatsApp` : submitLabel} <ArrowUpRight size={16}/></button>
         {savedNote && <p className="saved-note" role="status">{savedNote}</p>}
-        {preparedMessage && <div className="prepared-message" aria-live="polite"><p>Your enquiry is ready and saved locally. Add the business WhatsApp number in <code>.env</code> to enable direct sending, or copy this message.</p><textarea readOnly value={preparedMessage} aria-label="Prepared enquiry message"/><button className="button button-outline" type="button" onClick={copyMessage}><Copy size={15}/> Copy enquiry</button></div>}
+        {preparedMessage && <div className="prepared-message" aria-live="polite"><p>Your enquiry is saved. Copy this message and send it to us on WhatsApp.</p><textarea readOnly value={preparedMessage} aria-label="Prepared enquiry message"/><button className="button button-outline" type="button" onClick={copyMessage}><Copy size={15}/> Copy enquiry</button></div>}
       </form>
     </section>
   </div>

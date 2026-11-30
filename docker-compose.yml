@@ -4,7 +4,7 @@ services:
       context: .
       args:
         VITE_WHATSAPP_NUMBER: ${VITE_WHATSAPP_NUMBER:-}
-        VITE_ADMIN_PIN: ${VITE_ADMIN_PIN:-}
+        VITE_ADMIN_PASSWORD: ${VITE_ADMIN_PASSWORD:-}
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
     ports:

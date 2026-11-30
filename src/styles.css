@@ -229,6 +229,7 @@
 .portal-tabs{display:flex;gap:8px;border-bottom:1px solid rgba(247,246,242,.12);margin-bottom:18px;overflow-x:auto}
 .portal-tabs button{background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);font:600 10px var(--display);letter-spacing:.1em;padding:12px 8px 10px;cursor:pointer;white-space:nowrap}
 .portal-tabs button.active{color:var(--orange);border-bottom-color:var(--orange)}
+.portal-view-all{margin:14px auto 4px;display:inline-flex;align-items:center;gap:6px}
 .portal-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
 .portal-stats article{background:#151518;border:1px solid rgba(247,246,242,.12);padding:17px}
 .portal-stats span{display:block;font:600 8px var(--display);letter-spacing:.13em;color:var(--muted)}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Inbox, LockKeyhole, MessageSquare, PackageSearch, Search, Send } from 'lucide-react'
+import { Inbox, LayoutDashboard, LockKeyhole, MessageSquare, PackageSearch, Search, Send } from 'lucide-react'
 import PortalShell from './PortalShell'
 import { formatNaira } from '../data/catalogue'
 import {
@@ -16,20 +16,21 @@ import {
 } from '../lib/workspace'
 import { isSupabaseConfigured } from '../lib/supabase'
 
-const configuredPin = import.meta.env.VITE_ADMIN_PIN
-const ADMIN_PIN = typeof configuredPin === 'string' && configuredPin.trim() ? configuredPin.trim() : 'turnjoy-admin'
+const configuredPassword = import.meta.env.VITE_ADMIN_PASSWORD ?? import.meta.env.VITE_ADMIN_PIN
+const ADMIN_PASSWORD = typeof configuredPassword === 'string' && configuredPassword.trim() ? configuredPassword.trim() : 'turnjoy-admin'
 const statuses: RequestStatus[] = ['New', 'In review', 'Quoted', 'In progress', 'Ready', 'Completed', 'Declined']
 
 function statusClass(status: RequestStatus) {
   return `status-pill status-${status.toLowerCase().replace(/\s+/g, '-')}`
 }
 
-export default function AdminInbox({ onHome }: { onHome: () => void }) {
+export default function AdminDashboard({ onHome }: { onHome: () => void }) {
   const { data } = useWorkspace()
   const [unlocked, setUnlocked] = useState(false)
   const [checkingAdmin, setCheckingAdmin] = useState(isSupabaseConfigured)
-  const [pin, setPin] = useState('')
+  const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
+  const [tab, setTab] = useState<'overview' | 'inbox'>('overview')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'All' | RequestStatus>('All')
   const [search, setSearch] = useState('')
@@ -45,6 +46,7 @@ export default function AdminInbox({ onHome }: { onHome: () => void }) {
     })
   }, [requests, search, statusFilter])
   const selected = requests.find(request => request.id === selectedId) ?? null
+  const recentRequests = requests.slice(0, 6)
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -82,34 +84,39 @@ export default function AdminInbox({ onHome }: { onHome: () => void }) {
       setAuthError('This account does not have admin access.')
       return
     }
-    if (pin.trim() === ADMIN_PIN) {
+    if (password.trim() === ADMIN_PASSWORD) {
       setUnlocked(true)
     } else {
-      setAuthError('Incorrect admin passcode.')
+      setAuthError('Incorrect password.')
     }
   }
 
+  const openRequest = (requestId: string) => {
+    setSelectedId(requestId)
+    setTab('inbox')
+  }
+
   if (!unlocked) {
-    return <PortalShell eyebrow="ADMIN INBOX" title="Turnjoy request operations." intro="Review customer quotes, orders and messages, update statuses and reply from one local admin workspace." onHome={onHome}>
+    return <PortalShell eyebrow="ADMIN DASHBOARD" title="Welcome back." intro="Sign in to see every request, quote and message — and reply in seconds." onHome={onHome}>
       <div className="portal-grid portal-auth-grid">
         <section className="portal-card portal-auth-card">
           <div className="portal-card-top"><span>ADMIN ACCESS</span><LockKeyhole size={18} /></div>
           {checkingAdmin ? <p className="portal-fineprint">Checking admin session…</p> : <form className="portal-form" onSubmit={submitAdmin}>
             {isSupabaseConfigured ? <>
               <label>Admin email<input name="email" type="email" autoComplete="email" required autoFocus placeholder="admin@turnjoy.com" /></label>
-              <label>Admin password<input name="password" type="password" autoComplete="current-password" required placeholder="Supabase Auth password" /></label>
-            </> : <label>Admin passcode<input type="password" value={pin} onChange={event => setPin(event.target.value)} required autoFocus placeholder="Enter passcode" /></label>}
+              <label>Admin password<input name="password" type="password" autoComplete="current-password" required placeholder="Your password" /></label>
+            </> : <label>Admin password<input type="password" value={password} onChange={event => setPassword(event.target.value)} required autoFocus placeholder="Your password" /></label>}
             {authError && <p className="portal-error" role="alert">{authError}</p>}
-            <button className="button button-orange" type="submit"><LockKeyhole size={15} /> Open inbox</button>
+            <button className="button button-orange" type="submit"><LockKeyhole size={15} /> Open dashboard</button>
           </form>}
-          <p className="portal-fineprint">{isSupabaseConfigured ? 'Admin access uses Supabase Auth and the profiles.is_admin flag.' : <>This static build uses browser-local persistence. Set <code>VITE_ADMIN_PIN</code> for a custom local demo passcode.</>}</p>
+          <p className="portal-fineprint">{isSupabaseConfigured ? 'Sign in with your admin account to open the dashboard.' : 'Enter your admin password to open the dashboard.'}</p>
         </section>
         <aside className="portal-card portal-benefits">
-          <div className="portal-card-top"><span>{isSupabaseConfigured ? 'ADMIN WORKSPACE' : 'LOCAL WORKSPACE'}</span><Inbox size={18} /></div>
+          <div className="portal-card-top"><span>YOUR DASHBOARD</span><Inbox size={18} /></div>
           <ul>
-            <li>Inspect incoming quote and order requests.</li>
-            <li>Update status from New through Completed.</li>
-            <li>Reply to customers in threaded inboxes.</li>
+            <li>See every request, quote and order at a glance.</li>
+            <li>Update statuses from New through Completed.</li>
+            <li>Reply to customers right inside each request.</li>
           </ul>
         </aside>
       </div>
@@ -119,15 +126,36 @@ export default function AdminInbox({ onHome }: { onHome: () => void }) {
   const unread = requests.reduce((sum, request) => sum + request.adminUnread, 0)
   const fresh = requests.filter(request => request.status === 'New').length
 
-  return <PortalShell eyebrow="ADMIN INBOX" title="Requests, statuses and replies." intro={isSupabaseConfigured ? 'Review customer quotes, orders and messages stored in Supabase, update statuses and reply from the admin inbox.' : "A lightweight operations view for the current static deployment. Data is stored in this browser's local workspace."} onHome={onHome}>
-    <div className="portal-stats admin-stats">
-      <article><span>Total requests</span><b>{requests.length}</b><small>All sources</small></article>
-      <article><span>New</span><b>{fresh}</b><small>Needs review</small></article>
-      <article><span>Unread customer messages</span><b>{unread}</b><small>Across inbox</small></article>
-      <article><span>Quoted / in progress</span><b>{requests.filter(request => ['Quoted', 'In progress', 'Ready'].includes(request.status)).length}</b><small>Active pipeline</small></article>
+  return <PortalShell eyebrow="ADMIN DASHBOARD" title="Everything, at a glance." intro="See all customer quotes, orders and messages. Update statuses and reply — all from here." onHome={onHome}>
+    <div className="portal-actions">
+      <button className="button button-quiet" onClick={async () => { await logoutCustomer(); setUnlocked(false); setPassword('') }}><LockKeyhole size={15} /> Sign out</button>
     </div>
 
-    <div className="portal-split admin-split">
+    <div className="portal-tabs" role="tablist" aria-label="Admin dashboard sections">
+      {([
+        { id: 'overview' as const, label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'inbox' as const, label: 'Inbox', icon: Inbox },
+      ]).map(item => <button key={item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}><item.icon size={14} /> {item.label}</button>)}
+    </div>
+
+    {tab === 'overview' && <>
+      <div className="portal-stats admin-stats">
+        <article><span>Total requests</span><b>{requests.length}</b><small>All sources</small></article>
+        <article><span>New</span><b>{fresh}</b><small>Needs review</small></article>
+        <article><span>Unread customer messages</span><b>{unread}</b><small>Needs attention</small></article>
+        <article><span>Quoted / in progress</span><b>{requests.filter(request => ['Quoted', 'In progress', 'Ready'].includes(request.status)).length}</b><small>Active pipeline</small></article>
+      </div>
+      <section className="portal-card portal-recent">
+        <div className="portal-card-top"><span>RECENT REQUESTS</span><PackageSearch size={17} /></div>
+        {recentRequests.length === 0 && <p className="portal-empty">No requests yet — they'll appear here as customers reach out.</p>}
+        {recentRequests.length > 0 && <div className="portal-request-list compact">
+          {recentRequests.map(request => <AdminRequestRow key={request.id} request={request} selected={selected?.id === request.id} onSelect={() => openRequest(request.id)} />)}
+        </div>}
+        {requests.length > recentRequests.length && <button className="button button-quiet portal-view-all" onClick={() => setTab('inbox')}>Open inbox <Inbox size={14} /></button>}
+      </section>
+    </>}
+
+    {tab === 'inbox' && <div className="portal-split admin-split">
       <section className="portal-card portal-list-card">
         <div className="portal-card-top"><span>INCOMING REQUESTS</span><PackageSearch size={17} /></div>
         <label className="admin-search"><Search size={15} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, phone, title…" /></label>
@@ -140,7 +168,7 @@ export default function AdminInbox({ onHome }: { onHome: () => void }) {
       <section className="portal-card portal-detail-card">
         {selected ? <AdminRequestDetail request={selected} reply={reply} setReply={setReply} /> : <div className="portal-empty-detail"><MessageSquare size={28} /><h3>Select a request</h3><p>Open a request to inspect details, update its status and reply to the customer.</p></div>}
       </section>
-    </div>
+    </div>}
   </PortalShell>
 }
 
@@ -166,7 +194,7 @@ function AdminRequestDetail({ request, reply, setReply }: { request: WorkspaceRe
   return <>
     <div className="portal-card-top"><span>REQUEST DETAIL</span><em className={statusClass(request.status)}>{request.status}</em></div>
     <h3>{request.title}</h3>
-    <p className="portal-detail-subtitle">{request.pillar} · {request.source === 'quote-modal' ? 'Quote/order form' : 'Customer portal'} · {formatRequestDate(request.createdAt)}</p>
+    <p className="portal-detail-subtitle">{request.pillar} · {request.source === 'quote-modal' ? 'Quote/order form' : 'Customer dashboard'} · {formatRequestDate(request.createdAt)}</p>
     {request.express && <p className="express-flag">Express Print Now request</p>}
     <div className="admin-status-control">
       <label>Update status

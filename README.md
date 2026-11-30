@@ -19,7 +19,7 @@ where email = 'admin@yourdomain.com';
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
 VITE_WHATSAPP_NUMBER=2348012345678
-VITE_ADMIN_PIN=optional-local-fallback-pin
+VITE_ADMIN_PASSWORD=optional-local-fallback-password
 ```
 
 4. Restart Vite after changing env values. For Cloudflare Pages, set the same `VITE_*` variables in Pages → Settings → Variables and Secrets, then redeploy. For Docker, pass them as build args through `.env` / `docker compose`.
@@ -35,7 +35,7 @@ npm run dev
 
 To connect direct WhatsApp actions, set `VITE_WHATSAPP_NUMBER` to the business WhatsApp number using digits only, including the country code. Restart Vite after changing the value. Without a number, the quote form still prepares the complete enquiry text so it can be copied.
 
-Set `VITE_ADMIN_PIN` only for the local fallback admin inbox. It is not used when Supabase is configured.
+Set `VITE_ADMIN_PASSWORD` only for the local fallback admin dashboard. It is not used when Supabase is configured.
 
 ## Customer portal and admin inbox
 
@@ -56,13 +56,13 @@ Build and run the production preview at `http://localhost:8080`:
 docker compose up --build
 ```
 
-Pass `VITE_WHATSAPP_NUMBER`, `VITE_ADMIN_PIN`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` through `.env` before building to enable those values in the container.
+Pass `VITE_WHATSAPP_NUMBER`, `VITE_ADMIN_PASSWORD`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` through `.env` before building to enable those values in the container.
 
 ## Cloudflare Pages
 
 - Build command: `npm run build`
 - Build output directory: `dist`
-- Set `VITE_WHATSAPP_NUMBER`, `VITE_ADMIN_PIN`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Pages → Settings → Variables and Secrets, then redeploy.
+- Set `VITE_WHATSAPP_NUMBER`, `VITE_ADMIN_PASSWORD`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Pages → Settings → Variables and Secrets, then redeploy.
 - `wrangler.toml` provides the Pages output configuration. `public/_headers` sets response headers and long lived caching for the generated images and hashed assets.
 
 The sitemap and robots file currently use the default Pages hostname `turnjoy-innovation-services.pages.dev`. Update `public/sitemap.xml`, `public/robots.txt`, the canonical business URL in `index.html`, and the Open Graph URL once the final custom domain is connected.
