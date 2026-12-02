@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { ArrowUpRight, Check, Printer, ShieldCheck, Zap } from 'lucide-react'
 import QuoteBuilder from './QuoteBuilder'
-import { bindingTiers, catalogue, computeQuote, equipmentNeeds, formatNaira, laminateOptions, softwareTiers, type QuoteBuilderValue, type QuoteSeed } from '../data/catalogue'
+import { bindingTiers, catalogue, computeQuote, equipmentNeeds, formatNaira, laminateOptions, printFilesBillablePages, softwareTiers, type QuoteBuilderValue, type QuoteSeed } from '../data/catalogue'
 
 export default function PricingSection({ onQuote }: { onQuote: (seed: QuoteSeed) => void }) {
-  const [value, setValue] = useState<QuoteBuilderValue>({ serviceId: 'a4-print-color', quantity: 25, laminate: 'none', binding: 'none', note: '' })
+  const [value, setValue] = useState<QuoteBuilderValue>({ serviceId: 'a4-print-color', quantity: 25, laminate: 'none', binding: 'none', note: '', files: [] })
   const computed = computeQuote(value)
   const groups = ['Print & photocopy', 'Documents & design', 'Photos & finishing', 'Business cards'] as const
 
   const updateBuilder = (next: QuoteBuilderValue) => {
     if (next.serviceId !== value.serviceId) {
       const kind = catalogue.find(item => item.id === next.serviceId)?.kind
-      setValue({ ...next, quantity: kind === 'print' ? 25 : 1, binding: 'none' })
+      const filePages = next.files.length > 0 ? printFilesBillablePages(next.files) : 0
+      setValue({ ...next, quantity: kind === 'print' ? (filePages > 0 ? filePages : 25) : kind === 'per-page' ? (filePages > 0 ? filePages : 1) : 1, binding: 'none' })
       return
     }
     setValue(next)
@@ -26,6 +27,7 @@ export default function PricingSection({ onQuote }: { onQuote: (seed: QuoteSeed)
       laminate: value.laminate,
       binding: value.binding,
       note: value.note,
+      files: value.files.length ? value.files : undefined,
       express: computed.expressEligible,
     })
   }

@@ -1,14 +1,64 @@
-import { bindingOptionsFor, catalogue, computeQuote, formatNaira, laminateOptions, quoteGroups, type QuoteBuilderValue } from '../data/catalogue'
+import { useRef, useState } from 'react'
+import { Paperclip, Trash2 } from 'lucide-react'
+import {
+  bindingOptionsFor,
+  catalogue,
+  computeQuote,
+  describePrintFile,
+  fileBillablePages,
+  formatFileSize,
+  formatNaira,
+  laminateOptions,
+  printFilesBillablePages,
+  quoteGroups,
+  type PageSelectionMode,
+  type PrintFileEntry,
+  type QuoteBuilderValue,
+} from '../data/catalogue'
+import { toPrintFileEntry } from '../lib/pdfPages'
 
 const groupOrder = [...quoteGroups]
+const pageModes: { id: PageSelectionMode; label: string }[] = [
+  { id: 'all', label: 'All pages' },
+  { id: 'odd', label: 'Odd pages' },
+  { id: 'even', label: 'Even pages' },
+  { id: 'custom', label: 'Custom pages' },
+]
 
 export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderValue; onChange: (value: QuoteBuilderValue) => void }) {
   const computed = computeQuote(value)
   const item = computed.item
   const isPrint = item?.kind === 'print'
+  const usesPages = item?.kind === 'print' || item?.kind === 'per-page'
+  const hasFiles = value.files.length > 0
+  const fileBillable = printFilesBillablePages(value.files)
   const quantityLabel = computed.quantityLabel
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
 
   const update = (patch: Partial<QuoteBuilderValue>) => onChange({ ...value, ...patch })
+
+  const applyFiles = (files: PrintFileEntry[]) => {
+    const quantity = files.length > 0 ? printFilesBillablePages(files) : value.quantity
+    onChange({ ...value, files, quantity })
+  }
+
+  const addFiles = async (list: FileList | null) => {
+    if (!list?.length) return
+    setBusy(true)
+    try {
+      const entries = await Promise.all(Array.from(list).map(toPrintFileEntry))
+      const seen = new Set(value.files.map(file => file.name.toLowerCase()))
+      applyFiles([...value.files, ...entries.filter(entry => !seen.has(entry.name.toLowerCase()))])
+    } finally {
+      setBusy(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  const patchFile = (id: string, patch: Partial<PrintFileEntry>) => {
+    applyFiles(value.files.map(file => file.id === id ? { ...file, ...patch } : file))
+  }
 
   return <div className="quote-builder">
     <label className="builder-field builder-wide">Service item
@@ -21,9 +71,50 @@ export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderV
     </label>
 
     {item && <>
+      {usesPages && <div className="builder-field builder-wide print-files">
+        <span className="print-files-label">Your file <span>(optional — speeds up quoting)</span></span>
+        <input ref={fileInputRef} type="file" multiple accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="print-file-input" onChange={event => void addFiles(event.target.files)}/>
+        <button type="button" className="button button-quiet print-file-add" onClick={() => fileInputRef.current?.click()} disabled={busy}>
+          <Paperclip size={15}/> {busy ? 'Reading file…' : 'Attach print file(s)'}
+        </button>
+        <p className="field-help">PDF page counts are detected automatically. Choose which pages to print and we bill only those — or type the count yourself.</p>
+
+        {hasFiles && <div className="print-file-list">
+          {value.files.map(file => {
+            const billable = fileBillablePages(file)
+            return <div className="print-file-card" key={file.id}>
+              <div className="print-file-head">
+                <span className="print-file-name" title={file.name}>{file.name}</span>
+                <span className="print-file-meta">{formatFileSize(file.size)}{file.detectedPages ? ` · ${file.detectedPages} page${file.detectedPages === 1 ? '' : 's'} detected` : ' · pages not detected'}</span>
+                <button type="button" className="print-file-remove" onClick={() => applyFiles(value.files.filter(entry => entry.id !== file.id))} aria-label={`Remove ${file.name}`}><Trash2 size={14}/></button>
+              </div>
+              <div className="print-file-controls">
+                <label>Pages to print
+                  <select value={file.mode} onChange={event => patchFile(file.id, { mode: event.target.value as PageSelectionMode })}>
+                    {pageModes.map(mode => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+                  </select>
+                </label>
+                {file.mode === 'custom' && <label>Page numbers / ranges
+                  <input type="text" value={file.customRange} placeholder="e.g. 1, 3-5, 8" onChange={event => patchFile(file.id, { customRange: event.target.value })}/>
+                </label>}
+                <label>Manual page count <span>(optional)</span>
+                  <input type="number" min={0} value={file.manualPages ?? ''} placeholder="Auto" onChange={event => patchFile(file.id, { manualPages: event.target.value === '' ? null : Math.max(0, Number(event.target.value)) })}/>
+                </label>
+                <label>Copies
+                  <input type="number" min={1} value={file.copies} onChange={event => patchFile(file.id, { copies: Math.max(1, Number(event.target.value) || 1) })}/>
+                </label>
+              </div>
+              <p className="print-file-billable">{describePrintFile(file)}{billable === 0 && file.detectedPages === null && file.mode !== 'custom' ? ' — enter a manual page count or custom range' : ''}</p>
+            </div>
+          })}
+          <p className="print-file-total">Billable pages from files: <b>{fileBillable}</b>{hasFiles && ' (used as quantity below)'}</p>
+        </div>}
+      </div>}
+
       <label className="builder-field">{quantityLabel}
-        <input type="number" min={item.kind === 'quote' ? 0 : 1} value={value.quantity} disabled={item.kind === 'quote'} onChange={event => update({ quantity: Number(event.target.value) })}/>
+        <input type="number" min={item.kind === 'quote' ? 0 : 1} value={value.quantity} disabled={item.kind === 'quote' || hasFiles} onChange={event => update({ quantity: Number(event.target.value) })}/>
       </label>
+      {hasFiles && <p className="field-help builder-wide">Quantity is set from your files — adjust per-file pages, ranges or copies above.</p>}
 
       {isPrint && <>
         <label className="builder-field">Laminating
@@ -64,4 +155,3 @@ export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderV
     </>}
   </div>
 }
-

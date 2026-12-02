@@ -1,3 +1,8 @@
 User-agent: *
 Allow: /
-Sitemap: https://turnjoy-innovation-services.pages.dev/sitemap.xml
+
+# Dashboard, admin and quote routes are hash-based (#/...) and behind auth;
+# nothing server-side needs blocking, but keep future API/static assets private.
+Disallow: /api/
+
+Sitemap: https://turnjoy.com.ng/sitemap.xml

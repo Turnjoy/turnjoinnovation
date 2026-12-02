@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Copy, X } from 'lucide-react'
 import { WHATSAPP_NUMBER } from '../config'
 import QuoteBuilder from './QuoteBuilder'
-import { computeQuote, equipmentNeeds, findCatalogueItem, formatNaira, laminateOptions, softwareTiers, type QuoteBuilderValue, type QuoteSeed } from '../data/catalogue'
+import { computeQuote, describePrintFile, equipmentNeeds, findCatalogueItem, formatNaira, laminateOptions, printFilesBillablePages, softwareTiers, type QuoteBuilderValue, type QuoteSeed } from '../data/catalogue'
 import { createRequest, sessionAccount, useWorkspace, type ServiceSnapshot } from '../lib/workspace'
 
 const pillars = [
@@ -22,6 +22,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
     laminate: initialQuote?.laminate ?? 'none',
     binding: initialQuote?.binding ?? 'none',
     note: initialQuote?.note ?? '',
+    files: initialQuote?.files ?? [],
   }))
   const [softwareTierId, setSoftwareTierId] = useState(() => softwareTiers.some(tier => tier.id === initialQuote?.serviceId) ? initialQuote?.serviceId ?? 'business-website' : 'business-website')
   const [equipmentNeed, setEquipmentNeed] = useState(equipmentNeeds[0])
@@ -45,7 +46,8 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
   const updateBuilder = (next: QuoteBuilderValue) => {
     if (next.serviceId !== builder.serviceId) {
       const kind = findCatalogueItem(next.serviceId)?.kind
-      setBuilder({ ...next, quantity: kind === 'print' ? 25 : 1, binding: 'none' })
+      const filePages = next.files.length > 0 ? printFilesBillablePages(next.files) : 0
+      setBuilder({ ...next, quantity: kind === 'print' ? (filePages > 0 ? filePages : 25) : kind === 'per-page' ? (filePages > 0 ? filePages : 1) : 1, binding: 'none' })
       return
     }
     setBuilder(next)
@@ -71,6 +73,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
       serviceDetails = [
         item.print ? `${item.print.size} · ${item.print.action} · ${item.print.color} · ${item.print.sides}` : item.group,
         `Quantity/pages: ${computed.quantity}`,
+        ...builder.files.map(file => `File: ${describePrintFile(file)}`),
         item.price ? `Unit price: ${formatNaira(item.price)}` : 'Pricing: quote required',
         builder.laminate !== 'none' ? `Laminating: ${laminate.label} — ${formatNaira(laminate.price)}` : '',
         binding ? `Binding: ${binding}` : '',
@@ -90,6 +93,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
         note: builder.note,
         laminate: builder.laminate === 'none' ? 'None' : laminate.label,
         binding: binding ?? 'None',
+        files: builder.files.length ? builder.files : undefined,
       }
     } else if (pillar === 'Software & Web Systems') {
       title = `${softwareTier.title} — project quote`

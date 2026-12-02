@@ -108,12 +108,26 @@ export const equipmentNeeds = [
   'Servicing, repair & maintenance',
 ]
 
+export type PageSelectionMode = 'all' | 'odd' | 'even' | 'custom'
+
+export type PrintFileEntry = {
+  id: string
+  name: string
+  size: number
+  detectedPages: number | null
+  mode: PageSelectionMode
+  customRange: string
+  manualPages: number | null
+  copies: number
+}
+
 export type QuoteBuilderValue = {
   serviceId: string
   quantity: number
   laminate: LaminateOption['id']
   binding: string
   note: string
+  files: PrintFileEntry[]
 }
 
 export type QuoteSeed = {
@@ -124,6 +138,7 @@ export type QuoteSeed = {
   binding?: string
   note?: string
   express?: boolean
+  files?: PrintFileEntry[]
 }
 
 export type QuoteComputation = {
@@ -200,6 +215,65 @@ export function computeQuote(value: QuoteBuilderValue): QuoteComputation {
     requiresQuote,
     expressEligible: !requiresQuote && binding === null,
   }
+}
+
+// Ported from the tested printfas calculator: "1, 3-5, 8" style range parsing.
+export function parsePageCount(input: string) {
+  try {
+    const parts = input.split(',').map(part => part.trim()).filter(Boolean)
+    let count = 0
+    for (const part of parts) {
+      if (part.includes('-')) {
+        const [start, end] = part.split('-').map(value => parseInt(value.trim(), 10))
+        if (!Number.isNaN(start) && !Number.isNaN(end) && end >= start) count += end - start + 1
+      } else {
+        const num = parseInt(part, 10)
+        if (!Number.isNaN(num) && num > 0) count += 1
+      }
+    }
+    return count > 0 ? count : 0
+  } catch {
+    return 0
+  }
+}
+
+export function pagesForMode(totalPages: number, mode: PageSelectionMode) {
+  if (mode === 'odd') return Math.ceil(totalPages / 2)
+  if (mode === 'even') return Math.floor(totalPages / 2)
+  return totalPages
+}
+
+export function fileBillablePages(file: PrintFileEntry) {
+  const copies = Math.max(1, Math.floor(file.copies || 1))
+  if (file.manualPages !== null && file.manualPages > 0) return file.manualPages * copies
+  const base = file.detectedPages && file.detectedPages > 0 ? file.detectedPages : null
+  if (file.mode === 'custom') {
+    const custom = parsePageCount(file.customRange)
+    if (custom > 0) return custom * copies
+  }
+  if (base === null) return 0
+  return pagesForMode(base, file.mode) * copies
+}
+
+export function printFilesBillablePages(files: PrintFileEntry[]) {
+  return files.reduce((sum, file) => sum + fileBillablePages(file), 0)
+}
+
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function describePrintFile(file: PrintFileEntry) {
+  const billable = fileBillablePages(file)
+  const modeLabel = file.mode === 'all' ? 'All pages' : file.mode === 'odd' ? 'Odd pages' : file.mode === 'even' ? 'Even pages' : 'Custom pages'
+  const total = file.detectedPages ?? 0
+  const detail = file.manualPages !== null && file.manualPages > 0
+    ? `manual count ${file.manualPages}`
+    : file.mode === 'custom'
+      ? `range "${file.customRange}" → ${billable / Math.max(1, file.copies)} page(s)`
+      : `${modeLabel.toLowerCase()} of ${total || '?'} → ${billable / Math.max(1, file.copies)} page(s)`
+  return `${file.name} — ${detail} × ${file.copies} ${file.copies === 1 ? 'copy' : 'copies'} = ${billable} billable`
 }
 
 export function formatNaira(amount: number | null | undefined) {

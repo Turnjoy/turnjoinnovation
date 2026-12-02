@@ -193,6 +193,26 @@
 .quote-builder-wrap{border:1px solid var(--line);background:#09090b;padding:14px}
 .field-help{display:block;font-weight:400;color:#9ca3af;font-size:9px;line-height:1.65;margin-top:7px}
 .saved-note{grid-column:1/-1;color:var(--amber);font-size:10px;line-height:1.6;margin:0}
+.print-files{gap:10px}
+.print-files-label{display:block;font:inherit;color:var(--text)}
+.print-files-label span{color:var(--muted);font-weight:400}
+.print-file-input{display:none}
+.print-file-add{justify-self:start}
+.print-file-list{display:grid;gap:10px;margin-top:4px}
+.print-file-card{border:1px solid var(--line);background:#09090b;padding:12px;display:grid;gap:10px}
+.print-file-head{display:flex;align-items:center;gap:10px;min-width:0}
+.print-file-name{font-size:10px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.print-file-meta{font-size:8px;color:var(--muted);white-space:nowrap}
+.print-file-remove{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;padding:4px;flex:none}
+.print-file-remove:hover{color:#f87171}
+.print-file-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:9px}
+.print-file-controls label{display:grid;gap:6px;color:var(--muted);font-size:8px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.print-file-controls label span{color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0}
+.print-file-controls input,.print-file-controls select{width:100%;border:1px solid var(--line);background:var(--ink);color:var(--text);padding:9px;font:400 11px Inter,Arial,sans-serif;outline:0}
+.print-file-controls input:focus,.print-file-controls select:focus{border-color:var(--orange)}
+.print-file-billable{font-size:9px;line-height:1.6;color:var(--muted);margin:0}
+.print-file-total{font-size:10px;color:var(--text);border-top:1px solid var(--soft-line);padding-top:9px;margin:0}
+.print-file-total b{color:var(--orange)}
 
 /* Customer and admin portals */
 .portal-page{min-height:100vh;background:#171717;color:#f7f6f2;font-family:Inter,Arial,sans-serif}

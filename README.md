@@ -20,11 +20,12 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
 VITE_WHATSAPP_NUMBER=2348012345678
 VITE_ADMIN_PASSWORD=optional-local-fallback-password
+VITE_GOOGLE_SITE_VERIFICATION=your-gsc-verification-token
 ```
 
 4. Restart Vite after changing env values. For Cloudflare Pages, set the same `VITE_*` variables in Pages → Settings → Variables and Secrets, then redeploy. For Docker, pass them as build args through `.env` / `docker compose`.
 
-When Supabase env vars are present, customer registration/login uses Supabase Auth, requests and messages sync through Postgres/RLS, and the admin inbox requires a Supabase account whose `profiles.is_admin` flag is true. When they are absent, the site falls back to the original browser-local workspace so the static build still works.
+When Supabase env vars are present, customer registration/login uses Supabase Auth, requests and messages sync through Postgres/RLS, and the admin dashboard requires a Supabase account whose `profiles.is_admin` flag is true. When they are absent, the site falls back to the original browser-local workspace so the static build still works.
 
 ## Run locally
 
@@ -37,12 +38,12 @@ To connect direct WhatsApp actions, set `VITE_WHATSAPP_NUMBER` to the business W
 
 Set `VITE_ADMIN_PASSWORD` only for the local fallback admin dashboard. It is not used when Supabase is configured.
 
-## Customer portal and admin inbox
+## Customer dashboard and admin dashboard
 
-- Customer portal: `/#/dashboard`
-- Admin inbox: `/#/admin`
+- Customer dashboard: `/#/dashboard`
+- Admin dashboard: `/#/admin`
 
-The portal supports email/password registration, request tracking, status views and threaded customer/admin messages. With Supabase configured, data persists in Postgres and syncs across devices. Without Supabase, accounts, requests and messages persist in the current browser's `localStorage` only.
+Both support email/password sign-in, request tracking, status views and threaded customer/admin messages. With Supabase configured, data persists in Postgres and syncs across devices. Without Supabase, accounts, requests and messages persist in the current browser's `localStorage` only.
 
 ## Pricing and quote flow
 
@@ -56,16 +57,16 @@ Build and run the production preview at `http://localhost:8080`:
 docker compose up --build
 ```
 
-Pass `VITE_WHATSAPP_NUMBER`, `VITE_ADMIN_PASSWORD`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` through `.env` before building to enable those values in the container.
+Pass `VITE_WHATSAPP_NUMBER`, `VITE_ADMIN_PASSWORD`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_SITE_VERIFICATION` through `.env` before building to enable those values in the container.
 
 ## Cloudflare Pages
 
 - Build command: `npm run build`
 - Build output directory: `dist`
-- Set `VITE_WHATSAPP_NUMBER`, `VITE_ADMIN_PASSWORD`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Pages → Settings → Variables and Secrets, then redeploy.
+- Set `VITE_WHATSAPP_NUMBER`, `VITE_ADMIN_PASSWORD`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_SITE_VERIFICATION` in Pages → Settings → Variables and Secrets, then redeploy.
 - `wrangler.toml` provides the Pages output configuration. `public/_headers` sets response headers and long lived caching for the generated images and hashed assets.
 
-The sitemap and robots file currently use the default Pages hostname `turnjoy-innovation-services.pages.dev`. Update `public/sitemap.xml`, `public/robots.txt`, the canonical business URL in `index.html`, and the Open Graph URL once the final custom domain is connected.
+Canonical URLs, Open Graph, Twitter cards, robots.txt and sitemap.xml all point at `https://turnjoy.com.ng`. `VITE_GOOGLE_SITE_VERIFICATION` feeds the Search Console HTML-tag meta in `index.html` — set it in Cloudflare env vars and redeploy after verifying the domain in GSC.
 
 ## Project structure
 
