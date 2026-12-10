@@ -230,6 +230,12 @@ export async function remoteAdminCheck() {
 export async function remoteCreateRequest(input: NewRequestInput & { id?: string }) {
   const sb = client()
   const id = input.id ?? remoteUuid()
+  const attachments = (input.attachments ?? []).map(({ field, file }) => {
+    const safeField = field.replace(/[^a-z0-9_-]/gi, '_')
+    const safeName = file.name.replace(/[^a-z0-9._-]/gi, '_').slice(-100) || 'upload'
+    return { field, name: file.name, size: file.size, contentType: file.type || 'application/octet-stream', path: `requests/${id}/${safeField}/${remoteUuid()}_${safeName}`, file }
+  })
+  const service = input.service ? { ...input.service, attachments: [] } : null
   const timestamp = now()
   const customerId = typeof input.customerId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.customerId) ? input.customerId : null
   const { data, error } = await sb.from('requests').insert({
@@ -246,13 +252,35 @@ export async function remoteCreateRequest(input: NewRequestInput & { id?: string
     status: 'New',
     source: input.source,
     express: Boolean(input.express),
-    service: input.service ?? null,
+    service,
     estimated_total: input.estimatedTotal ?? null,
     requires_quote: Boolean(input.requiresQuote),
     created_at: timestamp,
     updated_at: timestamp,
   }).select('*').single()
   if (error) throw error
+
+  const uploadedPaths: string[] = []
+  try {
+    for (const attachment of attachments) {
+      const { error: uploadError } = await sb.storage.from('request-files').upload(attachment.path, attachment.file, {
+        contentType: attachment.contentType,
+        upsert: false,
+      })
+      if (uploadError) throw uploadError
+      uploadedPaths.push(attachment.path)
+    }
+    if (attachments.length) {
+      const metadata = attachments.map(({ file: _file, ...item }) => item)
+      const { error: metadataError } = await sb.rpc('set_request_attachments', { request_key: id, attachment_data: metadata })
+      if (metadataError) throw metadataError
+    }
+  } catch (error) {
+    if (uploadedPaths.length) await sb.storage.from('request-files').remove(uploadedPaths)
+    throw error
+  }
+
+  const savedService = service ? { ...service, attachments: attachments.map(({ file: _file, ...item }) => item) } : null
 
   await sb.from('messages').insert({
     id: remoteUuid(),
@@ -264,7 +292,13 @@ export async function remoteCreateRequest(input: NewRequestInput & { id?: string
     read_by_admin: true,
   })
 
-  return mapRequest(data as RequestRow)
+  return mapRequest({ ...(data as RequestRow), service: savedService } as RequestRow)
+}
+
+export async function requestAttachmentUrl(path: string) {
+  const { data, error } = await client().storage.from('request-files').createSignedUrl(path, 60)
+  if (error) throw error
+  return data.signedUrl
 }
 
 export async function remoteSendRequestMessage(requestId: string, sender: Exclude<MessageSender, 'system'>, body: string) {

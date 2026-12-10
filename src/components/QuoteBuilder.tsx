@@ -16,6 +16,7 @@ import {
   type QuoteBuilderValue,
 } from '../data/catalogue'
 import { toPrintFileEntry } from '../lib/pdfPages'
+import { serviceIntakeApi, type IntakeProfile, type IntakeUpload } from '../data/serviceIntake'
 
 const groupOrder = [...quoteGroups]
 const pageModes: { id: PageSelectionMode; label: string }[] = [
@@ -25,6 +26,35 @@ const pageModes: { id: PageSelectionMode; label: string }[] = [
   { id: 'custom', label: 'Custom pages' },
 ]
 
+function ServiceIntakeFields({ profile, answers, uploads, onAnswer, onUpload }: {
+  profile?: IntakeProfile
+  answers: Record<string, string>
+  uploads: IntakeUpload[]
+  onAnswer: (key: string, value: string) => void
+  onUpload: (key: string, files: FileList | null) => void
+}) {
+  const schema = serviceIntakeApi.getSchema(profile)
+  if (!schema.length) return null
+  const controlClass = 'w-full rounded-lg border border-white/15 bg-black/20 px-3 py-3 text-sm text-white outline-none transition focus:border-orange-400'
+  return <section className="builder-wide service-intake" aria-label="Service request details">
+    <div className="service-intake-heading"><h3>Tell us what you need</h3><p>Questions change to match the service you selected. Required fields are marked.</p></div>
+    <div className="service-intake-grid">{schema.map(field => {
+      const visible = serviceIntakeApi.isVisible(field, answers)
+      const required = Boolean(field.required && visible)
+      const picked = uploads.filter(upload => upload.field === field.key)
+      return <div className={`service-intake-field ${field.type === 'radio' || field.type === 'textarea' || field.type === 'file' ? 'service-intake-wide' : ''} ${visible ? '' : 'service-intake-hidden'}`} key={field.key}>
+        <label htmlFor={field.type === 'radio' ? undefined : `intake-${field.key}`}>{field.label}{required && <span aria-hidden="true"> *</span>}</label>
+        {field.help && <small>{field.help}</small>}
+        {field.type === 'textarea' ? <textarea id={`intake-${field.key}`} className={controlClass} rows={3} value={answers[field.key] ?? ''} required={required} disabled={!visible} placeholder={field.placeholder} onChange={event => onAnswer(field.key, event.target.value)}/> : null}
+        {field.type === 'text' || field.type === 'number' || field.type === 'date' ? <input id={`intake-${field.key}`} className={controlClass} type={field.type} min={field.min} value={answers[field.key] ?? ''} required={required} disabled={!visible} placeholder={field.placeholder} onChange={event => onAnswer(field.key, event.target.value)}/> : null}
+        {field.type === 'select' ? <select id={`intake-${field.key}`} className={controlClass} value={answers[field.key] ?? ''} required={required} disabled={!visible} onChange={event => onAnswer(field.key, event.target.value)}><option value="">Choose an option</option>{field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : null}
+        {field.type === 'radio' ? <fieldset className="service-intake-options" disabled={!visible} aria-required={required}><legend className="sr-only">{field.label}</legend>{field.options?.map((option, index) => <label key={option.value}><input type="radio" name={`intake-${field.key}`} value={option.value} checked={answers[field.key] === option.value} required={required && index === 0} onChange={() => onAnswer(field.key, option.value)}/>{option.label}</label>)}</fieldset> : null}
+        {field.type === 'file' ? <><input id={`intake-${field.key}`} type="file" accept={field.accept} multiple={field.multiple} required={required} disabled={!visible} className="service-intake-file" onChange={event => onUpload(field.key, event.target.files)}/>{picked.length > 0 && <p className="service-intake-files">{picked.map(upload => upload.file.name).join(' · ')}</p>}</> : null}
+      </div>
+    })}</div>
+  </section>
+}
+
 export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderValue; onChange: (value: QuoteBuilderValue) => void }) {
   const computed = computeQuote(value)
   const item = computed.item
@@ -32,24 +62,27 @@ export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderV
   const usesPages = item?.kind === 'print' || item?.kind === 'per-page'
   const hasFiles = value.files.length > 0
   const fileBillable = printFilesBillablePages(value.files)
-  const quantityLabel = computed.quantityLabel
+  const quantityLabel = item?.intakeProfile === 'photo' ? 'Photo sets / copies' : item?.intakeProfile === 'id-card' ? 'Number of cards' : computed.quantityLabel
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
 
   const update = (patch: Partial<QuoteBuilderValue>) => onChange({ ...value, ...patch })
 
-  const applyFiles = (files: PrintFileEntry[]) => {
-    const quantity = files.length > 0 ? printFilesBillablePages(files) : value.quantity
-    onChange({ ...value, files, quantity })
+  const applyFiles = (files: PrintFileEntry[], uploads = value.uploads) => {
+    const quantity = files.length > 0 ? printFilesBillablePages(files) : 1
+    const names = new Set(files.map(file => file.name.toLowerCase()))
+    const retainedUploads = uploads.filter(upload => upload.field !== 'print_file' || names.has(upload.file.name.toLowerCase()))
+    onChange({ ...value, files, uploads: retainedUploads, quantity })
   }
 
   const addFiles = async (list: FileList | null) => {
     if (!list?.length) return
     setBusy(true)
     try {
-      const entries = await Promise.all(Array.from(list).map(toPrintFileEntry))
       const seen = new Set(value.files.map(file => file.name.toLowerCase()))
-      applyFiles([...value.files, ...entries.filter(entry => !seen.has(entry.name.toLowerCase()))])
+      const additions = Array.from(list).filter(file => !seen.has(file.name.toLowerCase()))
+      const entries = await Promise.all(additions.map(toPrintFileEntry))
+      applyFiles([...value.files, ...entries], [...value.uploads, ...additions.map(file => ({ field: 'print_file', file }))])
     } finally {
       setBusy(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -60,6 +93,9 @@ export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderV
     applyFiles(value.files.map(file => file.id === id ? { ...file, ...patch } : file))
   }
 
+  const updateIntake = (key: string, next: string) => onChange({ ...value, intake: { ...value.intake, [key]: next } })
+  const updateIntakeUploads = (field: string, files: FileList | null) => onChange({ ...value, uploads: [...value.uploads.filter(upload => upload.field !== field), ...Array.from(files ?? []).map(file => ({ field, file }))] })
+
   return <div className="quote-builder">
     <label className="builder-field builder-wide">Service item
       <select value={value.serviceId} onChange={event => update({ serviceId: event.target.value, binding: 'none' })} required>
@@ -69,6 +105,8 @@ export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderV
         </optgroup>)}
       </select>
     </label>
+
+    {item && <ServiceIntakeFields profile={item.intakeProfile} answers={value.intake} uploads={value.uploads} onAnswer={updateIntake} onUpload={updateIntakeUploads}/>}
 
     {item && <>
       {usesPages && <div className="builder-field builder-wide print-files">
@@ -86,7 +124,7 @@ export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderV
               <div className="print-file-head">
                 <span className="print-file-name" title={file.name}>{file.name}</span>
                 <span className="print-file-meta">{formatFileSize(file.size)}{file.detectedPages ? ` · ${file.detectedPages} page${file.detectedPages === 1 ? '' : 's'} detected` : ' · pages not detected'}</span>
-                <button type="button" className="print-file-remove" onClick={() => applyFiles(value.files.filter(entry => entry.id !== file.id))} aria-label={`Remove ${file.name}`}><Trash2 size={14}/></button>
+                <button type="button" className="print-file-remove" onClick={() => applyFiles(value.files.filter(entry => entry.id !== file.id), value.uploads.filter(upload => upload.field !== 'print_file' || upload.file.name.toLowerCase() !== file.name.toLowerCase()))} aria-label={`Remove ${file.name}`}><Trash2 size={14}/></button>
               </div>
               <div className="print-file-controls">
                 <label>Pages to print
@@ -112,7 +150,7 @@ export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderV
       </div>}
 
       <label className="builder-field">{quantityLabel}
-        <input type="number" min={item.kind === 'quote' ? 0 : 1} value={value.quantity} disabled={item.kind === 'quote' || hasFiles} onChange={event => update({ quantity: Number(event.target.value) })}/>
+        <input type="number" min={1} value={value.quantity} disabled={hasFiles} onChange={event => update({ quantity: Math.max(1, Number(event.target.value) || 1) })}/>
       </label>
       {hasFiles && <p className="field-help builder-wide">Quantity is set from your files — adjust per-file pages, ranges or copies above.</p>}
 
@@ -147,7 +185,7 @@ export default function QuoteBuilder({ value, onChange }: { value: QuoteBuilderV
       </div>
 
       <div className="builder-rules builder-wide">
-        {item.kind === 'quote' && <span className="rule-pill rule-quote">Business cards always use Get Quote</span>}
+        {item.kind === 'quote' && <span className="rule-pill rule-quote">Custom print work is quoted before production</span>}
         {isPrint && computed.quantity >= 40 && <span className="rule-pill rule-quote">40+ pages / copies routes to Get Quote</span>}
         {computed.expressEligible && <span className="rule-pill rule-express">Express Print Now eligible under 40 pages</span>}
         {isPrint && computed.quantity > 0 && computed.quantity < 40 && <span className="rule-pill">Standard print jobs under 40 pages can use Express Print Now</span>}

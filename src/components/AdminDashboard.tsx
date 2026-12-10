@@ -1,3 +1,4 @@
+import RequestAttachments from './RequestAttachments'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Inbox, LayoutDashboard, LockKeyhole, MessageSquare, PackageSearch, Search, Send } from 'lucide-react'
 import PortalShell from './PortalShell'
@@ -209,6 +210,8 @@ function AdminRequestDetail({ request, reply, setReply }: { request: WorkspaceRe
       <div><dt>Estimated total</dt><dd>{request.requiresQuote || request.estimatedTotal === null ? 'Quote required' : formatNaira(request.estimatedTotal)}</dd></div>
       {request.service && <div><dt>Service item</dt><dd>{request.service.label}<br />Qty/pages: {request.service.quantity}<br />{request.service.note && <>Note: {request.service.note}</>}</dd></div>}
     </dl>
+    {request.service?.intake?.answers && Object.keys(request.service.intake.answers).length > 0 && <div className="portal-details-box"><span>Service request answers</span><dl>{Object.entries(request.service.intake.answers).map(([key, value]) => <div key={key}><dt>{key.replace(/_/g, ' ')}</dt><dd>{value}</dd></div>)}</dl></div>}
+    <RequestAttachments attachments={request.service?.attachments}/>
     {request.details && <div className="portal-details-box"><span>Details</span><p>{request.details}</p></div>}
     <div className="message-thread" aria-live="polite">
       {[...request.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(item => <div key={item.id} className={`message-bubble ${item.sender}`}>

@@ -2,12 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Copy, X } from 'lucide-react'
 import { WHATSAPP_NUMBER } from '../config'
 import QuoteBuilder from './QuoteBuilder'
-import { computeQuote, describePrintFile, equipmentNeeds, findCatalogueItem, formatNaira, laminateOptions, printFilesBillablePages, softwareTiers, type QuoteBuilderValue, type QuoteSeed } from '../data/catalogue'
+import { computeQuote, describePrintFile, equipmentNeeds, findCatalogueItem, formatNaira, laminateOptions, softwareTiers, type QuoteBuilderValue, type QuoteSeed } from '../data/catalogue'
 import { createRequest, sessionAccount, useWorkspace, type ServiceSnapshot } from '../lib/workspace'
+import { isSupabaseConfigured } from '../lib/supabase'
+import { serviceIntakeApi, type IntakeUpload } from '../data/serviceIntake'
 
 const pillars = [
   'Software & Web Systems',
-  'Graphic Design & Print Production',
+  'Printing',
   'Office Equipment Supply & Maintenance',
 ]
 
@@ -17,20 +19,23 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
   const seededItem = initialQuote?.serviceId ? findCatalogueItem(initialQuote.serviceId) : null
   const [pillar, setPillar] = useState(() => pillars.includes(initialPillar) ? initialPillar : initialQuote?.pillar ?? '')
   const [builder, setBuilder] = useState<QuoteBuilderValue>(() => ({
-    serviceId: seededItem?.id ?? 'a4-print-color',
-    quantity: initialQuote?.quantity ?? (seededItem?.kind === 'print' ? 25 : 1),
+    serviceId: seededItem?.id ?? '',
+    quantity: initialQuote?.quantity ?? 1,
     laminate: initialQuote?.laminate ?? 'none',
     binding: initialQuote?.binding ?? 'none',
     note: initialQuote?.note ?? '',
     files: initialQuote?.files ?? [],
+    intake: initialQuote?.intake ?? {},
+    uploads: initialQuote?.uploads ?? [],
   }))
   const [softwareTierId, setSoftwareTierId] = useState(() => softwareTiers.some(tier => tier.id === initialQuote?.serviceId) ? initialQuote?.serviceId ?? 'business-website' : 'business-website')
   const [equipmentNeed, setEquipmentNeed] = useState(equipmentNeeds[0])
   const [preparedMessage, setPreparedMessage] = useState('')
   const [savedNote, setSavedNote] = useState('')
+  const [uploadHelp, setUploadHelp] = useState('')
   const { data } = useWorkspace()
   const phoneReady = /^\d{8,15}$/.test(WHATSAPP_NUMBER)
-  const computed = pillar === 'Graphic Design & Print Production' ? computeQuote(builder) : null
+  const computed = pillar === 'Printing' ? computeQuote(builder) : null
   const softwareTier = softwareTiers.find(tier => tier.id === softwareTierId) ?? softwareTiers[0]
 
   useEffect(() => {
@@ -45,9 +50,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
 
   const updateBuilder = (next: QuoteBuilderValue) => {
     if (next.serviceId !== builder.serviceId) {
-      const kind = findCatalogueItem(next.serviceId)?.kind
-      const filePages = next.files.length > 0 ? printFilesBillablePages(next.files) : 0
-      setBuilder({ ...next, quantity: kind === 'print' ? (filePages > 0 ? filePages : 25) : kind === 'per-page' ? (filePages > 0 ? filePages : 1) : 1, binding: 'none' })
+      setBuilder({ ...next, quantity: 1, laminate: 'none', binding: 'none', files: [], intake: {}, uploads: [] })
       return
     }
     setBuilder(next)
@@ -63,20 +66,32 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
     let requiresQuote = true
     let express = false
     let serviceSnapshot: ServiceSnapshot | null = null
+  let requestAttachments: IntakeUpload[] = []
 
-    if (pillar === 'Graphic Design & Print Production') {
+    if (pillar === 'Printing') {
       const item = computed?.item
       if (!item || !computed) return
+      const intakeError = serviceIntakeApi.validate(item.intakeProfile, builder.intake, builder.uploads)
+      if (intakeError) { window.alert(intakeError); return }
+      const intake = serviceIntakeApi.serialize(item.intakeProfile, builder.intake, builder.uploads)
+      requestAttachments = builder.uploads.filter(upload => upload.field === 'print_file' || intake.attachments.some(file => file.field === upload.field))
+      if (requestAttachments.some(upload => upload.file.size > 25 * 1024 * 1024)) { setUploadHelp('Each attached file must be 25 MB or smaller.'); return }
+      if (requestAttachments.length && !isSupabaseConfigured) { setUploadHelp('File uploads need the connected Supabase storage service. Set up storage before sending this request.'); return }
+      if (requestAttachments.length && !account?.id) { setUploadHelp('Sign in or create a customer account to securely send files with your request.'); return }
+      setUploadHelp('')
       const laminate = laminateOptions.find(option => option.id === builder.laminate) ?? laminateOptions[0]
       const binding = builder.binding === 'none' ? null : computed.binding?.label ?? builder.binding
       title = item.label
       serviceDetails = [
+        `Service group: Printing`,
         item.print ? `${item.print.size} · ${item.print.action} · ${item.print.color} · ${item.print.sides}` : item.group,
         `Quantity/pages: ${computed.quantity}`,
         ...builder.files.map(file => `File: ${describePrintFile(file)}`),
         item.price ? `Unit price: ${formatNaira(item.price)}` : 'Pricing: quote required',
         builder.laminate !== 'none' ? `Laminating: ${laminate.label} — ${formatNaira(laminate.price)}` : '',
         binding ? `Binding: ${binding}` : '',
+        ...Object.entries(intake.answers).map(([key, value]) => `${serviceIntakeApi.getSchema(item.intakeProfile).find(field => field.key === key)?.label ?? key}: ${value}`),
+        ...intake.attachments.map(file => `Attachment: ${file.name}`),
         builder.note ? `Item note: ${builder.note}` : '',
         computed.total !== null ? `Estimated total: ${formatNaira(computed.total)}` : 'Quote required before production',
       ].filter(Boolean)
@@ -94,6 +109,8 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
         laminate: builder.laminate === 'none' ? 'None' : laminate.label,
         binding: binding ?? 'None',
         files: builder.files.length ? builder.files : undefined,
+        intake,
+        attachments: intake.attachments,
       }
     } else if (pillar === 'Software & Web Systems') {
       title = `${softwareTier.title} — project quote`
@@ -115,8 +132,8 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
 
     const details = [
       ...serviceDetails,
-      `Details: ${form.get('details')}`,
-      `Quantity / timeline: ${form.get('quantityTimeline') || 'To discuss'}`,
+      ...(String(form.get('details') ?? '').trim() ? [`Details: ${String(form.get('details')).trim()}`] : []),
+      ...(String(form.get('quantityTimeline') ?? '').trim() ? [`Quantity / timeline: ${String(form.get('quantityTimeline')).trim()}`] : []),
       `Delivery / pickup / location: ${form.get('fulfilment')}${form.get('location') ? ` — ${form.get('location')}` : ''}`,
     ].join('\n')
 
@@ -137,6 +154,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
         service: serviceSnapshot,
         estimatedTotal,
         requiresQuote,
+        attachments: requestAttachments,
       })
       requestId = request.id
       setSavedNote('Request saved — we\'ll be in touch soon.')
@@ -154,6 +172,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
       `Phone / WhatsApp: ${form.get('phone')}`,
       `Email: ${form.get('email') || 'Not provided'}`,
       details,
+      ...requestAttachments.map(upload => `Attached file: ${upload.file.name}`),
       `Reference: ${requestId}`,
     ].join('\n')
 
@@ -183,7 +202,7 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
       <form className="lead-form" onSubmit={submitQuote}>
         <label className="lead-field lead-wide">Service pillar<select required value={pillar} onChange={event => setPillar(event.target.value)}><option value="" disabled>Select the service you need</option>{pillars.map(item => <option key={item}>{item}</option>)}</select></label>
 
-        {pillar === 'Graphic Design & Print Production' && <div className="lead-wide quote-builder-wrap"><QuoteBuilder value={builder} onChange={updateBuilder} /></div>}
+        {pillar === 'Printing' && <div className="lead-wide quote-builder-wrap"><QuoteBuilder value={builder} onChange={updateBuilder} /></div>}
 
         {pillar === 'Software & Web Systems' && <label className="lead-field lead-wide">Project scope tier<select value={softwareTierId} onChange={event => setSoftwareTierId(event.target.value)}>{softwareTiers.map(tier => <option key={tier.id} value={tier.id}>{tier.title}</option>)}</select><small className="field-help">{softwareTier.description}</small></label>}
 
@@ -192,12 +211,13 @@ export default function QuoteModal({ initialPillar, initialQuote, onClose }: Quo
         <label className="lead-field">Name<input name="name" autoComplete="name" required placeholder="Your name"/></label>
         <label className="lead-field">Phone / WhatsApp<input name="phone" type="tel" autoComplete="tel" required placeholder="+234…"/></label>
         <label className="lead-field lead-wide">Email <span>(optional)</span><input name="email" type="email" autoComplete="email" placeholder="you@company.com"/></label>
-        <label className="lead-field lead-wide">What do you need?<textarea name="details" required rows={3} placeholder="Requirements, references, deadline, brand assets, equipment workload…"/></label>
-        <label className="lead-field lead-wide">Quantity and timeline <span>(if relevant)</span><input name="quantityTimeline" placeholder="e.g. 2 printers; delivery this month"/></label>
+        <label className="lead-field lead-wide">{pillar === 'Printing' ? 'Anything else we should know?' : 'What do you need?'}<textarea name="details" required={pillar !== 'Printing'} rows={3} placeholder={pillar === 'Printing' ? 'Optional extra instructions, references or deadline.' : 'Requirements, references, deadline, brand assets, equipment workload…'}/></label>
+        <label className="lead-field lead-wide">Extra quantity / timeline notes <span>(if relevant)</span><input name="quantityTimeline" placeholder="e.g. needed before a specific date"/></label>
         <label className="lead-field">Delivery / pickup<select name="fulfilment" defaultValue="Delivery"><option>Delivery</option><option>Pickup</option><option>On-site service</option><option>Advisory only</option></select></label>
         <label className="lead-field">Location<input name="location" required placeholder="Area / city"/></label>
         <button className="button button-orange lead-submit" type="submit">{phoneReady ? `${submitLabel} via WhatsApp` : submitLabel} <ArrowUpRight size={16}/></button>
         {savedNote && <p className="saved-note" role="status">{savedNote}</p>}
+        {uploadHelp && <p className="saved-note" role="status">{uploadHelp} {isSupabaseConfigured && <a href="#/dashboard">Sign in / create account</a>}</p>}
         {preparedMessage && <div className="prepared-message" aria-live="polite"><p>Your enquiry is saved. Copy this message and send it to us on WhatsApp.</p><textarea readOnly value={preparedMessage} aria-label="Prepared enquiry message"/><button className="button button-outline" type="button" onClick={copyMessage}><Copy size={15}/> Copy enquiry</button></div>}
       </form>
     </section>

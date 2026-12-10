@@ -12,6 +12,7 @@ import {
 } from './backend'
 import { isSupabaseConfigured } from './supabase'
 import type { PrintFileEntry } from '../data/catalogue'
+import type { IntakeAttachment, IntakeSubmission, IntakeUpload } from '../data/serviceIntake'
 
 export type RequestStatus = 'New' | 'In review' | 'Quoted' | 'In progress' | 'Ready' | 'Completed' | 'Declined'
 export type MessageSender = 'customer' | 'admin' | 'system'
@@ -37,6 +38,8 @@ export type ServiceSnapshot = {
   laminate: string
   binding: string
   files?: PrintFileEntry[]
+  intake?: IntakeSubmission
+  attachments?: IntakeAttachment[]
 }
 
 export type WorkspaceRequest = {
@@ -94,6 +97,7 @@ export type NewRequestInput = {
   estimatedTotal?: number | null
   requiresQuote?: boolean
   customerId?: string | null
+  attachments?: IntakeUpload[]
 }
 
 const STORAGE_KEY = 'turnjoy.workspace.v1'

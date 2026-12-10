@@ -1,14 +1,17 @@
+import type { IntakeAnswers, IntakeProfile, IntakeUpload } from './serviceIntake'
+
 export type PrintSize = 'A4' | 'A3'
 export type PrintAction = 'Photocopy' | 'Print'
 export type PrintColor = 'Black & White' | 'Coloured'
 export type PrintSides = 'Single side' | 'Back & front'
 export type CatalogueKind = 'fixed' | 'per-page' | 'print' | 'quote'
-export type Pillar = 'Software & Web Systems' | 'Graphic Design & Print Production' | 'Office Equipment Supply & Maintenance'
+export type Pillar = 'Software & Web Systems' | 'Printing' | 'Office Equipment Supply & Maintenance'
 
 export type CatalogueItem = {
   id: string
   label: string
-  group: 'Print & photocopy' | 'Documents & design' | 'Photos & finishing' | 'Business cards'
+  group: 'Printing'
+  intakeProfile?: IntakeProfile
   kind: CatalogueKind
   price?: number
   unit?: string
@@ -50,7 +53,8 @@ const printItem = (
 ): CatalogueItem => ({
   id,
   label,
-  group: 'Print & photocopy',
+  group: 'Printing',
+  intakeProfile: 'print',
   kind: 'print',
   price,
   unit: sides === 'Back & front' ? 'per sheet, both sides' : 'per page / copy',
@@ -71,27 +75,41 @@ export const catalogue: CatalogueItem[] = [
   printItem('a3-duplex-bw', 'A3 Printing Back & Front — Black & White', 1200, 'A3', 'Print', 'Black & White', 'Back & front'),
   printItem('a3-duplex-color', 'A3 Printing Back & Front — Coloured', 1600, 'A3', 'Print', 'Coloured', 'Back & front'),
 
-  { id: 'modern-resume', label: 'Modern Resume', group: 'Documents & design', kind: 'fixed', price: 3000, unit: 'per resume', description: 'Clean, professional curriculum vitae formatting.' },
-  { id: 'typing-page', label: 'Typing per page', group: 'Documents & design', kind: 'per-page', price: 1000, unit: 'per page' },
-  { id: 'quotation-typing', label: 'Quotation Typing', group: 'Documents & design', kind: 'fixed', price: 1000, unit: 'per quotation' },
-  { id: 'cv', label: 'CV (Curriculum Vitae)', group: 'Documents & design', kind: 'fixed', price: 1000, unit: 'per CV' },
-  { id: 'document-editing', label: 'Document Editing', group: 'Documents & design', kind: 'fixed', price: 500, unit: 'per document', description: 'Editing without printing.' },
-  { id: 'graphic-design', label: 'Graphic Design', group: 'Documents & design', kind: 'fixed', price: 3000, unit: 'per design' },
-  { id: 'invoice-design', label: 'Invoice Design', group: 'Documents & design', kind: 'fixed', price: 2000, unit: 'per invoice design' },
-  { id: 'id-card-design-print', label: 'ID Card Design & Print', group: 'Documents & design', kind: 'fixed', price: 4000, unit: 'per card design & print job' },
-  { id: 'id-card-print-bw', label: 'ID Card Print — B&W Back', group: 'Documents & design', kind: 'fixed', price: 3000, unit: 'per print job' },
-  { id: 'id-card-print-color', label: 'ID Card Print — Colored Back', group: 'Documents & design', kind: 'fixed', price: 6000, unit: 'per print job' },
-  { id: 'change-of-ownership', label: 'Change of Ownership', group: 'Documents & design', kind: 'fixed', price: 3000, unit: 'per request' },
-  { id: 'online-registration', label: 'Online Registration', group: 'Documents & design', kind: 'fixed', price: 5000, unit: 'per registration' },
-  { id: 'result-checking', label: 'Result Checking', group: 'Documents & design', kind: 'fixed', price: 1000, unit: 'per check' },
-  { id: 'binding-material', label: 'Binding Material — E', group: 'Documents & design', kind: 'fixed', price: 200, unit: 'per item', description: '₦200 per binding material item.' },
-  { id: 'letterhead-design', label: 'Letterhead Design', group: 'Documents & design', kind: 'fixed', price: 2000, unit: 'per design' },
-  { id: 'scanning', label: 'Scanning per page', group: 'Documents & design', kind: 'per-page', price: 500, unit: 'per page' },
-  { id: 'passport-photo-8pcs', label: 'Passport Photo — 8pcs, 35 × 45mm', group: 'Photos & finishing', kind: 'fixed', price: 2000, unit: 'per set' },
-  { id: 'passport-photo-visa', label: 'Passport Photo — Visa', group: 'Photos & finishing', kind: 'fixed', price: 2000, unit: 'per set' },
-  { id: 'full-picture-4x6', label: 'Full Picture Printing — 4 × 6 inches', group: 'Photos & finishing', kind: 'fixed', price: 2000, unit: 'per print' },
-  { id: 'custom-design', label: 'Custom Design / Print Project', group: 'Documents & design', kind: 'quote', description: 'Multi-item campaigns, packaging, signage or unusual print scopes.' },
-  { id: 'business-cards', label: 'Business Cards', group: 'Business cards', kind: 'quote', description: 'Custom card design and print quantities are quoted by scope.' },
+  { id: 'modern-resume', label: 'Modern Resume', group: 'Printing', intakeProfile: 'cv', kind: 'fixed', price: 3000, unit: 'per resume', description: 'Clean, professional curriculum vitae formatting.' },
+  { id: 'typing-page', label: 'Typing per page', group: 'Printing', intakeProfile: 'document-per-page', kind: 'per-page', price: 1000, unit: 'per page' },
+  { id: 'quotation-typing', label: 'Quotation Typing', group: 'Printing', intakeProfile: 'document', kind: 'fixed', price: 1000, unit: 'per quotation' },
+  { id: 'cv', label: 'CV (Curriculum Vitae)', group: 'Printing', intakeProfile: 'cv', kind: 'fixed', price: 1000, unit: 'per CV' },
+  { id: 'document-editing', label: 'Document Editing', group: 'Printing', intakeProfile: 'document', kind: 'fixed', price: 500, unit: 'per document', description: 'Editing without printing.' },
+  { id: 'graphic-design', label: 'Graphic Design', group: 'Printing', intakeProfile: 'artwork', kind: 'fixed', price: 3000, unit: 'per design' },
+  { id: 'invoice-design', label: 'Invoice Design', group: 'Printing', intakeProfile: 'artwork', kind: 'fixed', price: 2000, unit: 'per invoice design' },
+  { id: 'id-card-design-print', label: 'ID Card Design & Print', group: 'Printing', intakeProfile: 'id-card', kind: 'fixed', price: 4000, unit: 'per card design & print job' },
+  { id: 'id-card-print-bw', label: 'ID Card Print — B&W Back', group: 'Printing', intakeProfile: 'id-card', kind: 'fixed', price: 3000, unit: 'per print job' },
+  { id: 'id-card-print-color', label: 'ID Card Print — Colored Back', group: 'Printing', intakeProfile: 'id-card', kind: 'fixed', price: 6000, unit: 'per print job' },
+  { id: 'change-of-ownership', label: 'Change of Ownership', group: 'Printing', intakeProfile: 'portal', kind: 'fixed', price: 3000, unit: 'per request' },
+  { id: 'online-registration', label: 'Online Registration', group: 'Printing', intakeProfile: 'portal', kind: 'fixed', price: 5000, unit: 'per registration' },
+  { id: 'result-checking', label: 'Result Checking', group: 'Printing', intakeProfile: 'portal', kind: 'fixed', price: 1000, unit: 'per check' },
+  { id: 'binding-material', label: 'Binding Material — E', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 200, unit: 'per item', description: '₦200 per binding material item.' },
+  { id: 'letterhead-design', label: 'Letterhead Design', group: 'Printing', intakeProfile: 'artwork', kind: 'fixed', price: 2000, unit: 'per design' },
+  { id: 'scanning', label: 'Scanning per page', group: 'Printing', intakeProfile: 'document-per-page', kind: 'per-page', price: 500, unit: 'per page' },
+  { id: 'passport-photo-8pcs', label: 'Passport Photo — 8pcs, 35 × 45mm', group: 'Printing', intakeProfile: 'photo', kind: 'fixed', price: 2000, unit: 'per set' },
+  { id: 'passport-photo-visa', label: 'Passport Photo — Visa', group: 'Printing', intakeProfile: 'photo', kind: 'fixed', price: 2000, unit: 'per set' },
+  { id: 'full-picture-4x6', label: 'Full Picture Printing — 4 × 6 inches', group: 'Printing', intakeProfile: 'photo', kind: 'fixed', price: 2000, unit: 'per print' },
+  { id: 'custom-design', label: 'Custom Design / Print Project', group: 'Printing', intakeProfile: 'artwork', kind: 'quote', description: 'Multi-item campaigns, packaging, signage or unusual print scopes.' },
+  { id: 'business-cards', label: 'Business Cards', group: 'Printing', intakeProfile: 'business-card', kind: 'quote', description: 'Custom card design and print quantities are quoted by scope.' },
+  { id: 'ats-cv', label: 'ATS-Friendly CV', group: 'Printing', intakeProfile: 'cv', kind: 'fixed', price: 5000, unit: 'per CV' },
+  { id: 'id-laminating', label: 'ID Laminating', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 500, unit: 'per card' },
+  { id: 'a4-laminating', label: 'A4 Laminating', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 1000, unit: 'per sheet' },
+  { id: 'a3-laminating', label: 'A3 Laminating', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 1500, unit: 'per sheet' },
+  { id: 'bind-a4-1-100', label: 'A4 Binding (1–100 pages)', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 1000, unit: 'per copy' },
+  { id: 'bind-a4-101-200', label: 'A4 Binding (101–200 pages)', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 2500, unit: 'per copy' },
+  { id: 'bind-a4-201-400', label: 'A4 Binding (201–400 pages)', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 3000, unit: 'per copy' },
+  { id: 'bind-a3-1-100', label: 'A3 Binding (1–100 pages)', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 2000, unit: 'per copy' },
+  { id: 'bind-a3-101-200', label: 'A3 Binding (101–200 pages)', group: 'Printing', intakeProfile: 'finishing', kind: 'fixed', price: 3000, unit: 'per copy' },
+  { id: 'flex-sticker', label: 'Flex / Sticker / Labels', group: 'Printing', intakeProfile: 'artwork', kind: 'quote', description: 'Custom flex printing, stickers, vinyl and labels.' },
+  { id: 'brochure', label: 'Brochure', group: 'Printing', intakeProfile: 'brochure', kind: 'quote' },
+  { id: 'flyer-poster', label: 'Flyer / Poster', group: 'Printing', intakeProfile: 'artwork', kind: 'quote' },
+  { id: 'banner-rollup', label: 'Banner / Roll-Up', group: 'Printing', intakeProfile: 'banner', kind: 'quote' },
+  { id: 'other-custom-print', label: 'Other Custom Print Job', group: 'Printing', intakeProfile: 'artwork', kind: 'quote' },
 ]
 
 export const softwareTiers = [
@@ -128,10 +146,13 @@ export type QuoteBuilderValue = {
   binding: string
   note: string
   files: PrintFileEntry[]
+  intake: IntakeAnswers
+  uploads: IntakeUpload[]
 }
 
 export type QuoteSeed = {
   pillar: Pillar
+  intake?: IntakeAnswers
   serviceId?: string
   quantity?: number
   laminate?: QuoteBuilderValue['laminate']
@@ -139,6 +160,7 @@ export type QuoteSeed = {
   note?: string
   express?: boolean
   files?: PrintFileEntry[]
+  uploads?: IntakeUpload[]
 }
 
 export type QuoteComputation = {
@@ -281,4 +303,4 @@ export function formatNaira(amount: number | null | undefined) {
   return `₦${amount.toLocaleString('en-NG')}`
 }
 
-export const quoteGroups = ['Print & photocopy', 'Documents & design', 'Photos & finishing', 'Business cards'] as const
+export const quoteGroups = ['Printing'] as const

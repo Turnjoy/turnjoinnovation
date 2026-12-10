@@ -4,7 +4,7 @@ Responsive React, TypeScript, Vite and Tailwind CSS site for Turnjoy Innovative 
 
 ## Supabase backend setup
 
-1. Create a Supabase project and run `supabase/schema.sql` in the SQL editor. It creates `profiles`, `requests` and `messages` tables with RLS policies, a profile trigger for new auth users, and indexes.
+1. Create a Supabase project and run `supabase/schema.sql` in the SQL editor. It creates `profiles`, `requests` and `messages`, private request-file storage with owner/admin policies, a profile trigger and indexes. For an existing project, run `supabase/migrations/202612100002_request_files.sql` after the base schema.
 2. In Supabase Auth, create the first admin user, then mark that profile as admin:
 
 ```sql
@@ -47,7 +47,7 @@ Both support email/password sign-in, request tracking, status views and threaded
 
 ## Pricing and quote flow
 
-The `#pricing` section includes the full Naira price list, a live print/document calculator, optional laminating and binding add-ons, item notes, Express Print Now routing for eligible jobs under 40 pages, and automatic Get Quote routing for 40+ page print/photocopy jobs and Business Cards.
+The Printing service drawer contains the complete printing, design, document, photo, ID-card, finishing and online application catalogue. It opens with no service selected, so it never shows a made-up starter total. Artwork services use a shared conditional intake: customers can upload existing design/logo files or provide a design brief. The service-specific answers and private uploads are saved to requests; large print jobs and custom artwork go to Get Quote.
 
 ## Docker
 
@@ -74,6 +74,7 @@ Canonical URLs, Open Graph, Twitter cards, robots.txt and sitemap.xml all point 
 - `src/styles.css` — responsive design system, pricing/portal styles and reduced-motion support.
 - `src/config.ts` — WhatsApp number and site URL configuration.
 - `src/data/catalogue.ts` — Naira price list, print calculator rules, software tiers and equipment needs.
+- `src/data/serviceIntake.ts` — reusable, versioned field profiles with conditional questions, validation and request serialization; add future service forms by registering a profile and assigning it to a catalogue item.
 - `src/lib/supabase.ts` — Supabase client initialization from `VITE_*` env vars.
 - `src/lib/backend.ts` — Supabase Auth/Postgres mappings for profiles, requests and messages.
 - `src/lib/workspace.ts` — shared workspace types, localStorage fallback and remote/local action dispatch.

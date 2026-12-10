@@ -24,7 +24,7 @@ const projects: Project[] = [
   { title: 'Maintenance & repair', category: 'Office equipment', description: 'Servicing, diagnostics and repairs that help offices keep essential equipment working.', image: '/images/equipment-maintenance.webp', imageWidth: 733, imageHeight: 181, label: 'Ongoing equipment care' },
 ]
 const serviceCards: { no: string; panel: ServicePanelId; title: string; text: string; icon: typeof PenTool; tags: string }[] = [
-  { no: '01', panel: 'print', title: 'Graphic Design, Document & Print Production', text: 'From logos and letterheads to total brand identity — plus clean formatting for business documents and proposals, resumes, CVs, ID cards and full print production with binding and finishing.', icon: PenTool, tags: 'BRANDING · DOCUMENTS · PRINT' },
+  { no: '01', panel: 'print', title: 'Printing, Design & Document Services', text: 'A single place for printing, design, documents, photos, ID cards, banners, binding, finishing and online application support.', icon: PenTool, tags: 'PRINT · DESIGN · DOCUMENTS · FINISHING' },
   { no: '02', panel: 'software', title: 'Software & Web Systems', text: 'Business websites, portals, customer dashboards and custom web systems scoped around your workflows — quoted as projects, not guesswork.', icon: Code2, tags: 'WEBSITES · PORTALS · SYSTEMS' },
   { no: '03', panel: 'equipment', title: 'Office Equipment Advisory, Procurement & Maintenance', text: 'Consultative equipment sourcing, maintenance, repair and practical advice on choosing the right setup for your team.', icon: Wrench, tags: 'SOURCE · ADVISE · MAINTAIN' },
 ]

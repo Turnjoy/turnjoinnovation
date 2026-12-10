@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, Check, Wrench, X } from 'lucide-react'
 import QuoteBuilder from './QuoteBuilder'
 import {
-  bindingTiers,
   catalogue,
   computeQuote,
   equipmentNeeds,
   formatNaira,
-  laminateOptions,
   quoteGroups,
   softwareTiers,
   type QuoteBuilderValue,
@@ -34,7 +32,7 @@ const panelCopy: Record<ServicePanelId, { eyebrow: string; title: string; intro:
   },
 }
 
-const PRINT_PILLAR = 'Graphic Design & Print Production'
+const PRINT_PILLAR = 'Printing'
 const SOFTWARE_PILLAR = 'Software & Web Systems'
 const EQUIPMENT_PILLAR = 'Office Equipment Supply & Maintenance'
 
@@ -44,8 +42,16 @@ export default function ServiceDrawer({ service, onClose, onQuote }: {
   onQuote: (pillar: string, seed?: QuoteSeed) => void
 }) {
   const copy = panelCopy[service]
-  const [builder, setBuilder] = useState<QuoteBuilderValue>({ serviceId: 'a4-print-color', quantity: 25, laminate: 'none', binding: 'none', note: '', files: [] })
+  const [builder, setBuilder] = useState<QuoteBuilderValue>({ serviceId: '', quantity: 1, laminate: 'none', binding: 'none', note: '', files: [], intake: {}, uploads: [] })
   const computed = computeQuote(builder)
+
+  const updateBuilder = (next: QuoteBuilderValue) => {
+    if (next.serviceId !== builder.serviceId) {
+      setBuilder({ ...next, quantity: 1, binding: 'none', files: [], intake: {}, uploads: [] })
+      return
+    }
+    setBuilder(next)
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
@@ -62,11 +68,13 @@ export default function ServiceDrawer({ service, onClose, onQuote }: {
     onQuote(PRINT_PILLAR, {
       pillar: PRINT_PILLAR,
       serviceId: builder.serviceId,
+      intake: builder.intake,
       quantity: builder.quantity,
       laminate: builder.laminate,
       binding: builder.binding,
       note: builder.note,
       files: builder.files.length ? builder.files : undefined,
+      uploads: builder.uploads.length ? builder.uploads : undefined,
       express: computed.expressEligible,
     })
     onClose()
@@ -84,11 +92,11 @@ export default function ServiceDrawer({ service, onClose, onQuote }: {
       </div>
 
       {service === 'print' && <>
-        <QuoteBuilder value={builder} onChange={setBuilder} />
+        <QuoteBuilder value={builder} onChange={updateBuilder} />
         <button className="button button-orange builder-submit" onClick={submitPrintQuote} disabled={!computed.item}>
           {computed.requiresQuote ? 'Get Quote' : computed.expressEligible ? 'Express Print Now' : 'Get Quote'} <ArrowUpRight size={16} />
         </button>
-        <p className="builder-footnote">Express Print Now is for eligible standard jobs under 40 pages. Printing/photocopying at 40+ pages and Business Cards always move to Get Quote.</p>
+        <p className="builder-footnote">Express Print Now is for eligible standard jobs under 40 pages. 40+ page runs and all custom artwork projects are sent for a quote.</p>
 
         <div className="service-drawer-price">
           <h3>Full price list</h3>
@@ -100,14 +108,7 @@ export default function ServiceDrawer({ service, onClose, onQuote }: {
                   <span>{item.label}</span>
                   <b>{item.kind === 'quote' ? 'Get Quote' : formatNaira(item.price)}</b>
                 </div>)}
-                {group === 'Photos & finishing' && <>
-                  {laminateOptions.filter(option => option.id !== 'none').map(option => <div className="price-row" key={option.id}>
-                    <span>{option.label}</span><b>{formatNaira(option.price)}</b>
-                  </div>)}
-                  {bindingTiers.map(tier => <div className="price-row" key={tier.id}>
-                    <span>{tier.label}</span><b>{formatNaira(tier.price)}</b>
-                  </div>)}
-                </>}
+
               </div>
             </div>)}
           </div>
